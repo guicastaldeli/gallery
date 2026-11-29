@@ -3,8 +3,8 @@ namespace App;
 using App.Util;
 
 public class Scene {
-    private const int TERRAIN_COLS = 10;
-    private const int TERRAIN_ROWS = 10;
+    private const int TERRAIN_COLS = 20;
+    private const int TERRAIN_ROWS = 20;
 
     private const string MESH_TYPE = "cube";
 
@@ -29,6 +29,11 @@ public class Scene {
         var bounds = mesh.GetBounds(MESH_TYPE);
         float cx = bounds.size.X;
         float cz = bounds.size.Z;
+
+        uint id2 = 9999999;
+        mesh.Load(id2, "cube");
+        mesh.SetPosition(id2, 3.0f, 1.0f, -3.0f);
+        collisionManager.Set(id2, CollisionType.STATIC_COLLIDER);
 
         for(int x = 0; x < TERRAIN_COLS; x++) {
             for(int z = 0; z < TERRAIN_ROWS; z++) {
