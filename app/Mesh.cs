@@ -276,6 +276,10 @@ public class Mesh {
     private readonly Dictionary<uint, uint> hasLitIds = new();
     private readonly List<InstanceEntry> pendingInstances = new();
 
+    private int lightsUbo = 0;
+    private readonly byte[] lightsBuffer = new byte[LightsUBO.SIZE];
+    public readonly LightingManager lightingManager;
+
     private int instanceSsb = 0;
     private int instanceCapacityBytes = 0;
     private const int InstanceBinding = 0;
@@ -290,6 +294,7 @@ public class Mesh {
     public Mesh(Shader shader, Camera camera) {
         this.shader = shader;
         this.camera = camera;
+        this.lightingManager = new LightingManager();
     }
 
     // Get Type
@@ -354,9 +359,18 @@ public class Mesh {
         return data.vertices;
     }
 
+    // Init Lighting
+    private void InitLighting() {
+        lightsUbo = GL.GenBuffer();
+        GL.BindBuffer(BufferTarget.UniformBuffer, lightsUbo);
+        GL.BufferData(BufferTarget.UniformBuffer, LightsUBO.SIZE, IntPtr.Zero, BufferUsageHint.DynamicDraw);
+        GL.BindBufferBase(BufferRangeTarget.UniformBuffer, 0, lightsUbo);
+    }
+
     /**
-     * Upload Mesh
+     * Upload
      */
+    // Upload Mesh
     private void UploadMesh(string type, MeshData data) {
         int vao = GL.GenVertexArray();
         GL.BindVertexArray(vao);
@@ -394,6 +408,19 @@ public class Mesh {
             minBounds = data.minBounds,
             maxBounds = data.maxBounds
         };
+    }
+
+    // Upload Lights
+    private void UploadLights(Matrix4 view, Matrix4 proj, Vector3 cameraPos) {
+        LightsUBO.WriteMat4(lightsBuffer, LightsUBO.OFFSET_VIEW, view);
+        LightsUBO.WriteMat4(lightsBuffer, LightsUBO.OFFSET_PROJ, proj);
+        LightsUBO.WriteVec4(lightsBuffer, LightsUBO.OFFSET_CAMERA_POS, new Vector4(cameraPos, 0.0f));
+
+        lightingManager.Upload(lightsBuffer);
+
+        GL.BindBuffer(BufferTarget.UniformBuffer, lightsUbo);
+        GL.BufferSubData(BufferTarget.UniformBuffer, 0, LightsUBO.SIZE, lightsBuffer);
+        GL.BindBufferBase(BufferRangeTarget.UniformBuffer, 0, lightsUbo);
     }
 
     // Begin Frame
@@ -438,10 +465,13 @@ public class Mesh {
         if(pendingInstances.Count == 0) return;
 
         shader.Use();
-        shader.SetMat4("view",      camera.GetViewMatrix());
+
+        UploadLights(camera.GetViewMatrix(), camera.GetProjectionMatrix(), camera.GetPosition());
+
+        /*shader.SetMat4("view",      camera.GetViewMatrix());
         shader.SetMat4("proj",      camera.GetProjectionMatrix());
         shader.SetVec3("cameraPos", camera.GetPosition());
-
+        */
         var byType = new Dictionary<string, List<DataInstance>>();
         foreach(var e in pendingInstances) {
             if(!transforms.TryGetValue(e.id, out var t)) continue;
@@ -484,12 +514,23 @@ public class Mesh {
         GL.BindVertexArray(0);
     }
 
+    /**
+     * Init
+     */
+    public void Init() {
+        InitLighting();
+    }
+
     // Cleanup
     public void Cleanup() {
         if(instanceSsb != 0) {
             GL.DeleteBuffer(instanceSsb);
             instanceSsb = 0;
             instanceCapacityBytes = 0;
+        }
+        if(lightsUbo != 0) {
+            GL.DeleteBuffer(lightsUbo);
+            lightsUbo = 0;
         }
         foreach(var b in bufferMeshes.Values) b.Dispose();
         bufferMeshes.Clear();

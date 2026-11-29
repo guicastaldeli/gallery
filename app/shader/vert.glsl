@@ -1,5 +1,7 @@
 #version 430 core
 
+#include "ubo.glsl"
+
 layout(location = 0) in vec3 inPosition;
 layout(location = 1) in vec3 inNormal;
 layout(location = 2) in vec2 inUv;
@@ -44,7 +46,7 @@ void main() {
     InstanceData me = instances[idx];
 
     vec4 worldPos = me.model * vec4(inPosition, 1.0);
-    gl_Position = proj * view * worldPos;
+    gl_Position = ubo.proj * ubo.view * worldPos;
 
     fragColor = inColor;
     fragUv = inUv;
