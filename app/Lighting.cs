@@ -8,7 +8,7 @@ using OpenTK.Mathematics;
 /// ----------------------------------
 public static class LightsUBO {
     public const int POINT_LIGHT_LIMIT      = 64;
-    public const int DIR_LIGHT_LIMIT        = 5;
+    public const int DIR_LIGHT_LIMIT        = 4;
 
     // std140 offsets
     public const int OFFSET_VIEW            = 0;

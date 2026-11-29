@@ -55,6 +55,7 @@ public class Main {
     public void Init() {
         shader.Init();
         camera.Init(collisionManager);
+        mesh.Init();
         
         while(window.IsRunning) {
             window.Init();

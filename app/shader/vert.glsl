@@ -1,14 +1,38 @@
 #version 430 core
 
-#include "ubo.glsl"
+struct LightData {
+    vec4 position;
+    vec4 color;
+};
+
+struct DirLightData {
+    vec4 direction;
+    vec4 color;
+};
+
+layout(std140, binding = 0) uniform UniformBuffer {
+    mat4 view;
+    mat4 proj;
+    vec4 cameraPos;
+
+    vec4 ambientColor;
+    int pointLightCount;
+    int dirLightCount;
+    vec2 padding;
+
+    LightData pointLights[64];
+    DirLightData dirLights[4];
+
+    mat4 lightSpaceMatrix;
+    int shadowMapWidth;
+    int shadowMapHeight;
+    vec2 padding2;
+} ubo;
 
 layout(location = 0) in vec3 inPosition;
 layout(location = 1) in vec3 inNormal;
 layout(location = 2) in vec2 inUv;
 layout(location = 3) in vec3 inColor;
-
-uniform mat4 view;
-uniform mat4 proj;
 
 struct InstanceData {
     mat4 model;

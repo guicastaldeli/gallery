@@ -1,6 +1,33 @@
 #version 430 core
 
-#include "ubo.glsl"
+struct LightData {
+    vec4 position;
+    vec4 color;
+};
+
+struct DirLightData {
+    vec4 direction;
+    vec4 color;
+};
+
+layout(std140, binding = 0) uniform UniformBuffer {
+    mat4 view;
+    mat4 proj;
+    vec4 cameraPos;
+
+    vec4 ambientColor;
+    int pointLightCount;
+    int dirLightCount;
+    vec2 padding;
+
+    LightData pointLights[64];
+    DirLightData dirLights[4];
+
+    mat4 lightSpaceMatrix;
+    int shadowMapWidth;
+    int shadowMapHeight;
+    vec2 padding2;
+} ubo;
 
 layout(location = 0) in vec3 fragColor;
 layout(location = 1) in vec2 fragUv;
@@ -15,9 +42,41 @@ layout(location = 9) in float fragEmissiveIntensity;
 layout(location = 10) in vec3 fragEmissiveColor;
 layout(location = 11) flat in uint fragHasFog;
 
-uniform sampler tex[16];
+uniform sampler2D tex[16];
 
-#include "lighting.glsl"
+vec3 setAmbientLight(vec4 color) {
+    return color.rgb * ubo.ambientColor.rgb * ubo.ambientColor.a;
+}
+
+void setDirectionalLight(vec4 color, inout vec3 ambientLightColor) {
+    for(int i = 0; i < ubo.dirLightCount; i++) {
+        vec3 lightDir = normalize(-ubo.dirLights[i].direction.xyz);
+        float diff = max(dot(fragNormal, lightDir), 0.0);
+
+        vec3 lightCol = ubo.dirLights[i].color.rgb;
+        float intensity = ubo.dirLights[i].color.a;
+        ambientLightColor += color.rgb * diff * lightCol * intensity;
+    }
+}
+
+void setPointLight(vec4 color, inout vec3 ambientLightColor) {
+    for(int i = 0; i < ubo.pointLightCount; i++) {
+        vec3 lightPos = ubo.pointLights[i].position.xyz;
+        vec3 toLight = lightPos - fragPosWorld;
+        float dist = length(toLight);
+        float radius = 10.0;
+        if(dist > radius) continue;
+
+        float att = 1.0 - (dist / radius);
+        att = att * att;
+
+        float diff = max(dot(fragNormal, normalize(toLight)), 0.0);
+
+        vec3 lightCol = ubo.pointLights[i].color.rgb;
+        float intensity = ubo.pointLights[i].color.a;
+        ambientLightColor += color.rgb * diff * lightCol * intensity * att;
+    }
+}
 
 layout(location = 0) out vec4 outColor;
 
@@ -49,7 +108,7 @@ void main() {
     }
 
     if(fragHasEmissive != 0u) {
-        vec4 emissive = fragEmissiveColor * fragEmissiveIntensity'
+        vec3 emissive = fragEmissiveColor * fragEmissiveIntensity;
         finalRgb = baseColor.rgb + emissive;
     }
     else if(fragHasLit == 0u) {

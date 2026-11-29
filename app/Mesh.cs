@@ -297,6 +297,12 @@ public class Mesh {
         this.lightingManager = new LightingManager();
     }
 
+    // Get Lighting Manager
+    public LightingManager GetLightingManager() {
+        LightingManager v = lightingManager;
+        return v;
+    }
+
     // Get Type
     public string GetType(uint id) {
         string val = idToType.TryGetValue(id, out var t) ? t : "";
@@ -481,7 +487,7 @@ public class Mesh {
                 model = t.GetModelMatrix(),
                 texId = textureIds.TryGetValue(e.id, out var tex) ? tex : 0u,
                 hasTexture = textureIds.ContainsKey(e.id) ? 1u : 0u,
-                hasLit = hasLitIds.TryGetValue(e.id, out var lit) ? lit : 0u,
+                hasLit = hasLitIds.TryGetValue(e.id, out var lit) ? lit : 1u,
                 color = t.Color
             });
         }
