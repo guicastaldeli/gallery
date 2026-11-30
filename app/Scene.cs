@@ -26,11 +26,11 @@ public class Scene {
     private void AddLighting() {
         var lights = mesh.GetLightingManager();
         lights.Add(LightType.AMBIENT).SetColor("#212121").SetIntensity(0.5f);
-        /*lights.Add(LightType.DIRECTIONAL)
+        lights.Add(LightType.DIRECTIONAL)
           .SetColor("#ffffff")
-          .SetDirection(3.0f, -3.0f, 3.0f)
-          .SetIntensity(1.0f);*/
-        lights.Add(LightType.POINT).SetColor("#ffffff").SetPosition(3.0f, 2.0f, -5.0f).SetIntensity(4.0f);
+          .SetDirection(3.0f, -5.0f, 3.0f)
+          .SetIntensity(1.0f);
+        //lights.Add(LightType.POINT).SetColor("#ffffff").SetPosition(3.0f, 2.0f, -5.0f).SetIntensity(4.0f);
     }
 
     /**

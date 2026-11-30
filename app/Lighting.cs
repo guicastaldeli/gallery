@@ -310,9 +310,7 @@ public class LightingManager {
         foreach(var d in dirLights) d.Upload(ubo);
 
         if(dirLights.Count > 0) {
-            var center = new Vector3(15.0f, 0.0f, 15.0f);
-            var halfSize = new Vector3(15.0f, 15.0f, 15.0f);
-            var lsm = dirLights[0].GetLightSpaceMatrix(center, halfSize);
+            var lsm = GetLightSpaceMatrix();
             LightsUBO.WriteMat4(ubo, LightsUBO.OFFSET_LIGHT_SPACE, lsm);
         }
 
@@ -395,6 +393,9 @@ public static class ShadowMap {
         GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)TextureWrapMode.ClampToBorder);
         GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureBorderColor, borderColor);
     
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureCompareMode, (int)All.CompareRefToTexture);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureCompareFunc, (int)All.Lequal);
+        
         FBO = GL.GenFramebuffer();
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, FBO);
         GL.FramebufferTexture2D(FramebufferTarget.Framebuffer, FramebufferAttachment.DepthAttachment, TextureTarget.Texture2D, DepthTexture, 0);

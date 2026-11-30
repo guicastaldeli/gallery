@@ -29,11 +29,6 @@ layout(std140, binding = 0) uniform UniformBuffer {
     vec2 padding2;
 } ubo;
 
-layout(location = 0) in vec3 inPosition;
-layout(location = 1) in vec3 inNormal;
-layout(location = 2) in vec2 inUv;
-layout(location = 3) in vec3 inColor;
-
 struct InstanceData {
     mat4 model;
     uint texId;
@@ -51,6 +46,11 @@ layout(std430, binding = 0) buffer InstanceBuffer {
 };
 
 uniform uint Instance;
+
+layout(location = 0) in vec3 inPosition;
+layout(location = 1) in vec3 inNormal;
+layout(location = 2) in vec2 inUv;
+layout(location = 3) in vec3 inColor;
 
 layout(location = 0) out vec3 fragColor;
 layout(location = 1) out vec2 fragUv;
