@@ -448,6 +448,61 @@ public class Mesh {
         }
     }
 
+    // Upload SSBO
+    private void UploadSSBO(Dictionary<string, List<DataInstance>> byType) {
+        var all = new List<DataInstance>();
+        foreach(var t in byType) all.AddRange(t.Value);
+
+        GL.BindBuffer(BufferTarget.ShaderStorageBuffer, instanceSsb);
+        GL.BufferSubData(BufferTarget.ShaderStorageBuffer, IntPtr.Zero, all.Count * DataInstance.Stride, all.ToArray());
+        GL.BindBufferBase(BufferRangeTarget.ShaderStorageBuffer, InstanceBinding, instanceSsb);
+        GL.MemoryBarrier(MemoryBarrierFlags.ShaderStorageBarrierBit);
+    }
+    /** */
+
+    // Build By Type
+    private Dictionary<string, List<DataInstance>> BuildByType() {
+        var byType = new Dictionary<string, List<DataInstance>>();
+        foreach(var e in pendingInstances) {
+            if(!transforms.TryGetValue(e.id, out var t)) continue;
+            if(!byType.TryGetValue(e.type, out var list)) byType[e.type] = list = new List<DataInstance>();
+
+            list.Add(new DataInstance {
+                model = t.GetModelMatrix(),
+                texId = textureIds.TryGetValue(e.id, out var tex) ? tex : 0u,
+                hasTexture = textureIds.ContainsKey(e.id) ? 1u : 0u,
+                hasLit = hasLitIds.TryGetValue(e.id, out var lit) ? lit : 1u,
+                color = t.Color
+            });
+        }
+        return byType;
+    }
+
+    // Draw Instances
+    public void DrawInstances(Dictionary<string, List<DataInstance>> byType, int program) {
+        int offset = 0;
+        int instanceLoc = GL.GetUniformLocation(program, "Instance");
+
+        foreach(var (type, instances) in byType) {
+            var d = bufferMeshes[type];
+            GL.BindVertexArray(d.vao);
+
+            GL.Uniform1(instanceLoc, offset);
+
+            GL.DrawElementsInstanced(
+                PrimitiveType.Triangles,
+                d.indexCount,
+                DrawElementsType.UnsignedInt,
+                IntPtr.Zero,
+                instances.Count);
+
+            offset += instances.Count;
+            drawCalls++;
+        }
+
+        GL.BindVertexArray(0);
+    }
+
     /**
      * Load
      */
@@ -470,54 +525,22 @@ public class Mesh {
     public void Render() {
         if(pendingInstances.Count == 0) return;
 
-        shader.Use();
+        var byType = BuildByType();
+        UploadSSBO(byType);
 
+        var lsm = lightingManager.GetLightSpaceMatrix();
+        lightingManager.Render(this, lsm, byType);
+
+        shader.Use();
         UploadLights(camera.GetViewMatrix(), camera.GetProjectionMatrix(), camera.GetPosition());
 
-        /*shader.SetMat4("view",      camera.GetViewMatrix());
-        shader.SetMat4("proj",      camera.GetProjectionMatrix());
-        shader.SetVec3("cameraPos", camera.GetPosition());
-        */
-        var byType = new Dictionary<string, List<DataInstance>>();
-        foreach(var e in pendingInstances) {
-            if(!transforms.TryGetValue(e.id, out var t)) continue;
-            if(!byType.TryGetValue(e.type, out var list)) byType[e.type] = list = new List<DataInstance>();
+        GL.ActiveTexture(TextureUnit.Texture15);
+        GL.BindTexture(TextureTarget.Texture2D, ShadowMap.DepthTexture);
+        GL.Uniform1(GL.GetUniformLocation(shader.Program, "shadowMap"), 15);
+        GL.Uniform1(GL.GetUniformLocation(shader.Program, "shadowMapWidth"), ShadowMap.WIDTH);
+        GL.Uniform1(GL.GetUniformLocation(shader.Program, "shadowMapHeight"), ShadowMap.HEIGHT);
 
-            list.Add(new DataInstance {
-                model = t.GetModelMatrix(),
-                texId = textureIds.TryGetValue(e.id, out var tex) ? tex : 0u,
-                hasTexture = textureIds.ContainsKey(e.id) ? 1u : 0u,
-                hasLit = hasLitIds.TryGetValue(e.id, out var lit) ? lit : 1u,
-                color = t.Color
-            });
-        }
-
-        var all = new List<DataInstance>();
-        foreach(var t in byType) all.AddRange(t.Value);
-
-        GL.BindBuffer(BufferTarget.ShaderStorageBuffer, instanceSsb);
-        GL.BufferSubData(BufferTarget.ShaderStorageBuffer, IntPtr.Zero, all.Count * DataInstance.Stride, all.ToArray());
-        GL.BindBufferBase(BufferRangeTarget.ShaderStorageBuffer, InstanceBinding, instanceSsb);
-        GL.MemoryBarrier(MemoryBarrierFlags.ShaderStorageBarrierBit);
-
-        int offset = 0;
-        foreach(var (type, instances) in byType) {
-            var d = bufferMeshes[type];
-            GL.BindVertexArray(d.vao);
-
-            shader.SetInt("Instance", offset);
-
-            GL.DrawElementsInstanced(
-                PrimitiveType.Triangles,
-                d.indexCount,
-                DrawElementsType.UnsignedInt,
-                IntPtr.Zero,
-                instances.Count);
-            offset += instances.Count;
-            drawCalls++;
-        }
-
-        GL.BindVertexArray(0);
+        DrawInstances(byType, shader.Program);
     }
 
     /**
@@ -525,6 +548,7 @@ public class Mesh {
      */
     public void Init() {
         InitLighting();
+        lightingManager.Init();
     }
 
     // Cleanup

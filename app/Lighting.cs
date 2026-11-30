@@ -2,6 +2,8 @@ namespace App;
 
 using App.Util;
 using OpenTK.Mathematics;
+using OpenTK.Graphics.OpenGL;
+using Buffer = System.Buffer;
 
 /// ----------------------------------
 /// Lights UBO
@@ -255,6 +257,16 @@ public class LightingManager {
         return this;
     }
 
+    // Get Light Space Matrix
+    public Matrix4 GetLightSpaceMatrix() {
+        if(dirLights.Count == 0) return Matrix4.Identity;
+
+        Vector3 center = new Vector3(0.0f, 0.0f, 0.0f);
+        var halfSize = new Vector3(10.0f, 10.0f, 10.0f);
+
+        return dirLights[0].GetLightSpaceMatrix(center, halfSize);
+    }
+
     /**
      * Add
      */
@@ -304,7 +316,133 @@ public class LightingManager {
             LightsUBO.WriteMat4(ubo, LightsUBO.OFFSET_LIGHT_SPACE, lsm);
         }
 
-        LightsUBO.WriteInt(ubo, LightsUBO.OFFSET_SHADOW_W, 2048); // change latr.
-        LightsUBO.WriteInt(ubo, LightsUBO.OFFSET_SHADOW_H, 2048);
+        LightsUBO.WriteInt(ubo, LightsUBO.OFFSET_SHADOW_W, ShadowMap.WIDTH);
+        LightsUBO.WriteInt(ubo, LightsUBO.OFFSET_SHADOW_H, ShadowMap.HEIGHT);
+    }
+
+    /**
+     * Render
+     */
+    public void Render(Mesh mesh, Matrix4 lightSpaceMatrix, Dictionary<string, List<DataInstance>> byType) {
+        ShadowMap.Render(mesh, lightSpaceMatrix, byType);
+    }
+
+    /**
+     * Init
+     */
+    public void Init() {
+        ShadowMap.Init();
+    } 
+}
+//
+
+/// ----------------------------------
+/// ShadowMap
+/// ----------------------------------
+public static class ShadowMap {
+    public const int WIDTH = 2048;
+    public const int HEIGHT = 2048;
+
+    public static int FBO          { get; private set; }
+    public static int DepthTexture { get; private set; }
+    public static int ShadowShader { get; private set; }
+
+    // Compile Shadow Program
+    private static int CompileShadowProgram() {
+        string vert = File.ReadAllText("app/shader/shadow_vert.glsl");
+        string frag = File.ReadAllText("app/shader/shadow_frag.glsl");
+
+        int v = GL.CreateShader(ShaderType.VertexShader);
+        GL.ShaderSource(v, vert); 
+        GL.CompileShader(v);
+        GL.GetShader(v, ShaderParameter.CompileStatus, out int ok); 
+        if(ok == 0) throw new Exception("shadow_vert.glsl: " + GL.GetShaderInfoLog(v));
+
+        int f = GL.CreateShader(ShaderType.FragmentShader);
+        GL.ShaderSource(f, frag);
+        GL.CompileShader(f);
+        GL.GetShader(f, ShaderParameter.CompileStatus, out int ok2);
+        if(ok2 == 0) throw new Exception("shadow_frag.glsl: " + GL.GetShaderInfoLog(f));
+
+        int p = GL.CreateProgram();
+        GL.AttachShader(p, v);
+        GL.AttachShader(p, f);
+        GL.LinkProgram(p);
+        GL.GetProgram(p, GetProgramParameterName.LinkStatus, out int linked);
+        if(linked == 0) throw new Exception("shadow program link: " + GL.GetProgramInfoLog(p));
+
+        GL.DeleteShader(v);
+        GL.DeleteShader(f);
+        return p;
+    }
+
+    /**
+     * Init
+     */
+    public static void Init() {
+        float[] borderColor = { 1f, 1f, 1f, 1f };
+
+        DepthTexture = GL.GenTexture();
+        GL.BindTexture(TextureTarget.Texture2D, DepthTexture);
+        GL.TexImage2D(TextureTarget.Texture2D, 0,
+                    PixelInternalFormat.DepthComponent32f,
+                    WIDTH, HEIGHT, 0,
+                    PixelFormat.DepthComponent,
+                    PixelType.Float, IntPtr.Zero);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Nearest);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Nearest);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)TextureWrapMode.ClampToBorder);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)TextureWrapMode.ClampToBorder);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureBorderColor, borderColor);
+    
+        FBO = GL.GenFramebuffer();
+        GL.BindFramebuffer(FramebufferTarget.Framebuffer, FBO);
+        GL.FramebufferTexture2D(FramebufferTarget.Framebuffer, FramebufferAttachment.DepthAttachment, TextureTarget.Texture2D, DepthTexture, 0);
+
+        GL.DrawBuffer(DrawBufferMode.None);
+        GL.ReadBuffer(ReadBufferMode.None);
+
+        if(GL.CheckFramebufferStatus(FramebufferTarget.Framebuffer) != FramebufferErrorCode.FramebufferComplete) {
+            throw new Exception("Shadow FBO incomplete...");
+        }
+    
+        GL.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
+
+        ShadowShader = CompileShadowProgram();
+    }
+
+    /**
+     * Render
+     */
+    public static void Render(Mesh mesh, Matrix4 lightSpaceMatrix, Dictionary<string, List<DataInstance>> byType) {
+        GL.BindFramebuffer(FramebufferTarget.Framebuffer, FBO);
+        GL.Viewport(0, 0, WIDTH, HEIGHT);
+
+        GL.Enable(EnableCap.DepthTest);
+        GL.Enable(EnableCap.CullFace);
+        GL.CullFace(TriangleFace.Front);
+
+        GL.Clear(ClearBufferMask.DepthBufferBit);
+
+        GL.UseProgram(ShadowShader);
+        int loc = GL.GetUniformLocation(ShadowShader, "lightSpaceMatrix");
+        GL.UniformMatrix4(loc, false, ref lightSpaceMatrix);
+
+        mesh.DrawInstances(byType, ShadowShader);
+
+        GL.CullFace(TriangleFace.Back);
+        GL.Disable(EnableCap.CullFace);
+        GL.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
+        GL.Viewport(0, 0, Window.WINDOW_WIDTH, Window.WINDOW_HEIGHT);
+    }
+
+    /**
+     * Cleanup
+     */
+    public static void Cleanup() {
+        if(FBO != 0) { GL.DeleteFramebuffer(FBO); FBO = 0; }
+        if(DepthTexture != 0) { GL.DeleteTexture(DepthTexture); DepthTexture = 0; }
+        if(ShadowShader != 0) { GL.DeleteProgram(ShadowShader); ShadowShader = 0; }
     }
 }
+//
