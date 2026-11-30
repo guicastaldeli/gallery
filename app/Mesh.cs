@@ -528,19 +528,19 @@ public class Mesh {
         var byType = BuildByType();
         UploadSSBO(byType);
 
+        UploadLights(camera.GetViewMatrix(), camera.GetProjectionMatrix(), camera.GetPosition());
         var lsm = lightingManager.GetLightSpaceMatrix();
         lightingManager.Render(this, lsm, byType);
 
-        shader.Use();
-        UploadLights(camera.GetViewMatrix(), camera.GetProjectionMatrix(), camera.GetPosition());
+        //shader.Use();
 
-        GL.ActiveTexture(TextureUnit.Texture15);
+        /*GL.ActiveTexture(TextureUnit.Texture15);
         GL.BindTexture(TextureTarget.Texture2D, ShadowMap.DepthTexture);
         GL.Uniform1(GL.GetUniformLocation(shader.Program, "shadowMap"), 15);
         GL.Uniform1(GL.GetUniformLocation(shader.Program, "shadowMapWidth"), ShadowMap.WIDTH);
         GL.Uniform1(GL.GetUniformLocation(shader.Program, "shadowMapHeight"), ShadowMap.HEIGHT);
 
-        DrawInstances(byType, shader.Program);
+        DrawInstances(byType, shader.Program);*/
     }
 
     /**

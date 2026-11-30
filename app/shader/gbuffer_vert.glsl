@@ -50,9 +50,12 @@ uniform uint Instance;
 
 layout(location = 0) in vec3 inPosition;
 layout(location = 1) in vec3 inNormal;
+layout(location = 2) in vec2 inUv;
+layout(location = 3) in vec3 inColor;
 
 layout(location = 0) out vec3 fragPosView;
 layout(location = 1) out vec3 fragNormalView;
+layout(location = 2) out vec3 fragAlbedo;
 
 void main() {
     uint idx = Instance + uint(gl_InstanceID);
@@ -62,7 +65,8 @@ void main() {
     vec4 viewPos = ubo.view * worldPos;
 
     fragPosView = viewPos.xyz;
-    fragNormalView = normalize(mat3(ubo.view) * mat4(me.model) * inNormal);
+    fragNormalView = normalize(mat3(ubo.view) * mat3(me.model) * inNormal);
+    fragAlbedo = inColor * me.color;
 
     gl_Position = ubo.proj * viewPos;
 }
