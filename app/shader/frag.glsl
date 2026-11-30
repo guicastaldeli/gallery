@@ -120,7 +120,7 @@ float calcShadow(vec4 fragPosLightSpace) {
     if(projCoords.x < 0.0 || projCoords.x > 1.0 ||
        projCoords.y < 0.0 || projCoords.y > 1.0 ||
        projCoords.z < 0.0 || projCoords.z > 1.0) {
-        return 1.0;
+        return 0.0;
     }
 
     vec3 lightDir = normalize(-ubo.dirLights[0].direction.xyz);
