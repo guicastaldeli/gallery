@@ -6,9 +6,9 @@ using OpenTK.Windowing.Common;
 using OpenTK.Windowing.Desktop;
 
 public class Window : NativeWindow {
-    readonly public static int WINDOW_WIDTH = 784;
-    readonly public static int WINDOW_HEIGHT = 440;
-    readonly private static string WINDOW_TITLE = "Gallery";
+    public static int WINDOW_WIDTH = 784;
+    public static int WINDOW_HEIGHT = 440;
+    private static string WINDOW_TITLE = "Gallery";
 
     public bool IsRunning => !IsExiting;
     public void SwapBuffers() => Context.SwapBuffers();
@@ -22,6 +22,11 @@ public class Window : NativeWindow {
         Vsync =      VSyncMode.Off
     }) {
         Context.MakeCurrent();
+        Resize += e => {
+            WINDOW_WIDTH = e.Width;
+            WINDOW_HEIGHT = e.Height;
+            GL.Viewport(0, 0, e.Width, e.Height);
+        };
     }
 
     /**

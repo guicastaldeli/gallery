@@ -197,8 +197,6 @@ public class Camera {
 
     public bool flyMode = false;
 
-    public float AspectRatio = (float)Window.WINDOW_WIDTH / Window.WINDOW_HEIGHT;
-
     public Camera(Tick tick, Input input) {
         this.tick = tick;
         this.input = input;
@@ -289,9 +287,10 @@ public class Camera {
 
     // Get Projection Matrix
     public Matrix4 GetProjectionMatrix() {
+        float aspectRatio = (float)Window.WINDOW_WIDTH / Window.WINDOW_HEIGHT;
         return Matrix4.CreatePerspectiveFieldOfView(
             MathHelper.DegreesToRadians(fov),
-            AspectRatio,
+            aspectRatio,
             zNear, zFar
         );
     }
