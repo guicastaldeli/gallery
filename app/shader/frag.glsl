@@ -120,20 +120,26 @@ float calcShadow(vec4 fragPosLightSpace) {
     if(projCoords.x < 0.0 || projCoords.x > 1.0 ||
        projCoords.y < 0.0 || projCoords.y > 1.0 ||
        projCoords.z < 0.0 || projCoords.z > 1.0) {
-        return 0.0;
+        return 1.0;
     }
 
     vec3 lightDir = normalize(-ubo.dirLights[0].direction.xyz);
     float cosTheta = clamp(dot(fragNormal, lightDir), 0.0, 1.0);
-    float bias = max(0.005 * (1.0 - cosTheta), 0.001);
+    
+    float normalOffset = 0.1 * (1.0 - cosTheta);
+    vec4 offsetPos = vec4(fragPosWorld + fragNormal * normalOffset, 1.0);
+    vec4 offsetLightSpace = ubo.lightSpaceMatrix * offsetPos;
+    vec3 offsetCoords = offsetLightSpace.xyz / offsetLightSpace.w;
+    offsetCoords = offsetCoords * 0.5 + 0.5;
 
+    float bias = 0.0001;
     vec2 texelSize = 1.0 / vec2(ubo.shadowMapWidth, ubo.shadowMapHeight);
     float shadow = 0.0;
     for(int x = -1; x <= 1; ++x) {
         for(int y = -1; y <= 1; ++y) {
             shadow += texture(shadowMap,
-                            vec3(projCoords.xy + vec2(float(x), float(y)) * texelSize,
-                            projCoords.z - bias));
+                            vec3(offsetCoords.xy + vec2(float(x), float(y)) * texelSize,
+                                offsetCoords.z - bias));
         }
     } 
 

@@ -182,24 +182,22 @@ public class DirectionalLight : Lighting {
         var dir = Vector3.Normalize(Direction);
         var up = MathF.Abs(dir.Y) > 0.99f ? Vector3.UnitZ : Vector3.UnitY;
 
-        const float fovRad = MathF.PI / 2.0f;
-
         float ex = MathF.Abs(halfSize.X * (1 - dir.X * dir.X));
         float ey = MathF.Abs(halfSize.Y * (1 - dir.Y * dir.Y));
         float ez = MathF.Abs(halfSize.Z * (1 - dir.Z * dir.Z));
         float extent = 2.0f * MathF.Max(ex, MathF.Max(ey, ez));
+        float size = extent;
 
-        float natDist = extent / MathF.Tan(fovRad * 0.5f);
-        float dist = MathF.Max(natDist, 60.0f);
-
-        float near = dist * 0.05f;
-        float far = dist + extent + 20.0f;
+        float f = 2.0f;
+        float dist = size + halfSize.Y * f;
+        float near = 1.0f;
+        float far = dist * f + size;
 
         var lightPos = center - dir * dist;
         var lightView = Matrix4.LookAt(lightPos, center, up);
-        var lightProj = Matrix4.CreatePerspectiveFieldOfView(fovRad, 1.0f, near, far);
+        var lightProj = Matrix4.CreateOrthographic(size, size, near, far);
 
-        return lightProj * lightView;
+        return lightView * lightProj;
     }
 
     // Upload
@@ -262,7 +260,7 @@ public class LightingManager {
         if(dirLights.Count == 0) return Matrix4.Identity;
 
         Vector3 center = new Vector3(0.0f, 0.0f, 0.0f);
-        var halfSize = new Vector3(10.0f, 10.0f, 10.0f);
+        var halfSize = new Vector3(15.0f, 1.0f, 15.0f);
 
         return dirLights[0].GetLightSpaceMatrix(center, halfSize);
     }
@@ -350,6 +348,9 @@ public static class ShadowMap {
         string vert = File.ReadAllText("app/shader/shadow_vert.glsl");
         string frag = File.ReadAllText("app/shader/shadow_frag.glsl");
 
+        Console.WriteLine($"[shadow shader] shadow_vert.glsl  size={vert.Length} chars");
+        Console.WriteLine($"[shadow shader] shadow_frag.glsl  size={frag.Length} chars");
+
         int v = GL.CreateShader(ShaderType.VertexShader);
         GL.ShaderSource(v, vert); 
         GL.CompileShader(v);
@@ -420,9 +421,6 @@ public static class ShadowMap {
         GL.Viewport(0, 0, WIDTH, HEIGHT);
 
         GL.Enable(EnableCap.DepthTest);
-        GL.Enable(EnableCap.CullFace);
-        GL.CullFace(TriangleFace.Front);
-
         GL.Clear(ClearBufferMask.DepthBufferBit);
 
         GL.UseProgram(ShadowShader);
@@ -431,8 +429,6 @@ public static class ShadowMap {
 
         mesh.DrawInstances(byType, ShadowShader);
 
-        GL.CullFace(TriangleFace.Back);
-        GL.Disable(EnableCap.CullFace);
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
         GL.Viewport(0, 0, Window.WINDOW_WIDTH, Window.WINDOW_HEIGHT);
     }
