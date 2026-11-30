@@ -614,7 +614,9 @@ public static class DeferredPass {
         if(ok2 == 0) throw new Exception("deferred_frag: " + GL.GetShaderInfoLog(f));
 
         shader = GL.CreateProgram();
-        GL.AttachShader(shader, v); GL.AttachShader(shader, f);
+        GL.AttachShader(shader, v); 
+        GL.AttachShader(shader, f);
+        GL.LinkProgram(shader);
         GL.GetProgram(shader, GetProgramParameterName.LinkStatus, out int linked);
         if(linked == 0) throw new Exception("deferred link: " + GL.GetProgramInfoLog(shader));
         GL.DeleteShader(v); GL.DeleteShader(f);

@@ -29,6 +29,11 @@ layout(std140, binding = 0) uniform UniformBuffer {
 layout(location = 0) in vec2 fragUv;
 layout(location = 0) out vec4 outColor;
 
+layout(binding = 0) uniform sampler2D gPosition;
+layout(binding = 1) uniform sampler2D gNormal;
+layout(binding = 2) uniform sampler2D gAlbedo;
+layout(binding = 3) uniform sampler2DShadow shadowMap;
+
 float calcShadow(vec3 worldPos, vec3 normal) {
     if(ubo.dirLightCount == 0) return 1.0;
 
