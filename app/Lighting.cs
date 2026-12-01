@@ -345,38 +345,6 @@ public static class ShadowMap {
     public static int DepthTexture { get; private set; }
     public static int Shader { get; private set; }
 
-    // Compile Shadow Program
-    private static int CompileShadowProgram() {
-        string vert = File.ReadAllText("app/shader/shadow_vert.glsl");
-        string frag = File.ReadAllText("app/shader/shadow_frag.glsl");
-
-        Console.WriteLine($"[shadow shader] shadow_vert.glsl  size={vert.Length} chars");
-        Console.WriteLine($"[shadow shader] shadow_frag.glsl  size={frag.Length} chars");
-
-        int v = GL.CreateShader(ShaderType.VertexShader);
-        GL.ShaderSource(v, vert); 
-        GL.CompileShader(v);
-        GL.GetShader(v, ShaderParameter.CompileStatus, out int ok); 
-        if(ok == 0) throw new Exception("shadow_vert.glsl: " + GL.GetShaderInfoLog(v));
-
-        int f = GL.CreateShader(ShaderType.FragmentShader);
-        GL.ShaderSource(f, frag);
-        GL.CompileShader(f);
-        GL.GetShader(f, ShaderParameter.CompileStatus, out int ok2);
-        if(ok2 == 0) throw new Exception("shadow_frag.glsl: " + GL.GetShaderInfoLog(f));
-
-        int p = GL.CreateProgram();
-        GL.AttachShader(p, v);
-        GL.AttachShader(p, f);
-        GL.LinkProgram(p);
-        GL.GetProgram(p, GetProgramParameterName.LinkStatus, out int linked);
-        if(linked == 0) throw new Exception("shadow program link: " + GL.GetProgramInfoLog(p));
-
-        GL.DeleteShader(v);
-        GL.DeleteShader(f);
-        return p;
-    }
-
     /**
      * Init
      */
@@ -412,7 +380,9 @@ public static class ShadowMap {
     
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
 
-        Shader = CompileShadowProgram();
+        string vert = "shadow_vert.glsl";
+        string frag = "shadow_frag.glsl";
+        Shader = App.Shader.CompileProgram(vert, frag);
     }
 
     /**
@@ -491,6 +461,8 @@ public static class GBuffer {
         GL.GetShader(f, ShaderParameter.CompileStatus, out int ok2);
         if(ok2 == 0) throw new Exception("gbuffer_frag.glsl: " + GL.GetShaderInfoLog(f));
 
+        // Compile Program here too.
+        
         int p = GL.CreateProgram();
         GL.AttachShader(p, v);
         GL.AttachShader(p, f);
@@ -613,6 +585,8 @@ public static class DeferredPass {
         GL.GetShader(f, ShaderParameter.CompileStatus, out int ok2);
         if(ok2 == 0) throw new Exception("deferred_frag: " + GL.GetShaderInfoLog(f));
 
+        // Compile Program here too!.
+
         shader = GL.CreateProgram();
         GL.AttachShader(shader, v); 
         GL.AttachShader(shader, f);
@@ -669,4 +643,157 @@ public static class DeferredPass {
     }
 }
 /********* ********/
+
+/************** SSAO ****************/
+public static class SSAO {
+    public static int FBO           { get; private set; }
+    public static int BlurFBO       { get; private set; }
+    public static int SSAOTex       { get; private set; }
+    public static int BlurTex       { get; private set; }
+    public static int NoiseTex      { get; private set; }
+    public static int Shader        { get; private set; }
+    public static int BlurShader    { get; private set; }
+    
+    private static int vao, vbo;
+    private static readonly Vector3[] kernel = new Vector3[64];
+
+    private static readonly float[] quad = {
+        -1f, -1f,  0f, 0f,
+         1f, -1f,  1f, 0f,
+         1f,  1f,  1f, 1f,
+        -1f, -1f,  0f, 0f,
+         1f,  1f,  1f, 1f,
+        -1f,  1f,  0f, 1f,
+    };
+
+    /* Init */public static void i() {
+        var rng = new Random(42);
+        for(int i = 0; i < 64; i++) {
+            var s = new Vector3(
+                (float)rng.NextDouble() * 2.0f - 1.0f,
+                (float)rng.NextDouble() * 2.0f - 1.0f,
+                (float)rng.NextDouble()
+            );
+            s = Vector3.Normalize(s);
+            s *= (float)rng.NextDouble();
+            float scale = i / 64.0f;
+            scale = 0.1f + scale * scale * 0.9f;
+            kernel[i] = s * scale;
+        }
+
+        var noise = new float[16*3];
+        for(int i = 0; i < 16; i++) {
+            noise[i*3+0] = (float)rng.NextDouble() * 2.0f - 1.0f;
+            noise[i*3+1] = (float)rng.NextDouble() * 2.0f - 1.0f;
+            noise[i*3+2] = 0.0f;
+        }
+        NoiseTex = GL.GenTexture();
+        GL.BindTexture(TextureTarget.Texture2D, NoiseTex);
+        GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.Rgb16f, 4, 4, 0, PixelFormat.Rgb, PixelType.Float, noise);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Nearest);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Nearest);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)TextureWrapMode.Repeat);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)TextureWrapMode.Repeat);
+
+        FBO = GL.GenFramebuffer();
+        GL.BindFramebuffer(FramebufferTarget.Framebuffer, FBO);
+        SSAOTex = GL.GenTexture();
+        GL.BindTexture(TextureTarget.Texture2D, SSAOTex);
+        GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.R16f, Window.WINDOW_WIDTH, Window.WINDOW_HEIGHT, 0, PixelFormat.Red, PixelType.Float, IntPtr.Zero);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Nearest);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Nearest);
+        GL.FramebufferTexture2D(FramebufferTarget.Framebuffer, FramebufferAttachment.ColorAttachment0, TextureTarget.Texture2D, SSAOTex, 0);
+        if(GL.CheckFramebufferStatus(FramebufferTarget.Framebuffer) != FramebufferErrorCode.FramebufferComplete) {
+            throw new Exception("SSAO FBO Incomplete!");
+        }
+
+        BlurFBO = GL.GenFramebuffer();
+        GL.BindFramebuffer(FramebufferTarget.Framebuffer, BlurFBO);
+        BlurTex = GL.GenTexture();
+        GL.BindTexture(TextureTarget.Texture2D, BlurTex);
+        GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.R16f, Window.WINDOW_WIDTH, Window.WINDOW_HEIGHT, 0, PixelFormat.Red, PixelType.Float, IntPtr.Zero);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Nearest);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Nearest);
+        GL.FramebufferTexture2D(FramebufferTarget.Framebuffer, FramebufferAttachment.ColorAttachment0, TextureTarget.Texture2D, BlurTex, 0);
+        if(GL.CheckFramebufferStatus(FramebufferTarget.Framebuffer) != FramebufferErrorCode.FramebufferComplete) {
+            throw new Exception("SSAO Blur FBO incomplete");
+        }
+
+        GL.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
+
+        vao = GL.GenVertexArray();
+        GL.BindVertexArray(vao);
+        vbo = GL.GenBuffer();
+        GL.BindBuffer(BufferTarget.ArrayBuffer, vbo);
+        GL.BufferData(BufferTarget.ArrayBuffer, quad.Length * sizeof(float), quad, BufferUsageHint.StaticDraw);
+        GL.VertexAttribPointer(0, 2, VertexAttribPointerType.Float, false, 4 * sizeof(float), 0);
+        GL.EnableVertexAttribArray(0);
+        GL.VertexAttribPointer(1, 2, VertexAttribPointerType.Float, false, 4 * sizeof(float), 2 * sizeof(float));
+        GL.EnableVertexAttribArray(1);
+        GL.BindVertexArray(0);
+
+        string vert = "";
+        string frag = "";
+        Shader = App.Shader.CompileProgram(vert, frag);
+        BlurShader = App.Shader.CompileProgram(vert, frag);
+    }
+    /* Resize */public static void rs(int width, int height) {
+        GL.BindTexture(TextureTarget.Texture2D, SSAOTex);
+        GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.R16f, width, height, 0, PixelFormat.Red, PixelType.Float, IntPtr.Zero);
+        GL.BindTexture(TextureTarget.Texture2D, BlurTex);
+        GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.R16f, width, height, 0, PixelFormat.Red, PixelType.Float, IntPtr.Zero);
+    }
+    /* Render */public static void r(Matrix4 proj) {
+        GL.BindFramebuffer(FramebufferTarget.Framebuffer, FBO);
+        GL.Clear(ClearBufferMask.ColorBufferBit);
+        GL.Disable(EnableCap.DepthTest);
+        GL.UseProgram(Shader);
+
+        GL.ActiveTexture(TextureUnit.Texture0);
+        GL.BindTexture(TextureTarget.Texture2D, GBuffer.PositionTex);
+        GL.Uniform1(GL.GetUniformLocation(Shader, "gPosition"), 0);
+
+        GL.ActiveTexture(TextureUnit.Texture1);
+        GL.BindTexture(TextureTarget.Texture2D, GBuffer.NormalTex);
+        GL.Uniform1(GL.GetUniformLocation(Shader, "gNormal"), 1);
+
+        GL.ActiveTexture(TextureUnit.Texture2);
+        GL.BindTexture(TextureTarget.Texture2D, NoiseTex);
+        GL.Uniform1(GL.GetUniformLocation(Shader, "texNoise"), 2);
+
+        for(int i = 0; i < 64; i++) GL.Uniform3(GL.GetUniformLocation(Shader, $"samples[{i}]"), kernel[i].X, kernel[i].Y, kernel[i].Z);
+
+        GL.UniformMatrix4(GL.GetUniformLocation(Shader, "proj"), false, ref proj);
+        GL.Uniform2(GL.GetUniformLocation(Shader, "noiseScale"), Window.WINDOW_WIDTH/4.0f, Window.WINDOW_HEIGHT/4.0f);
+
+        GL.BindVertexArray(vao);
+        GL.DrawArrays(PrimitiveType.Triangles, 0, 6);
+
+        GL.BindFramebuffer(FramebufferTarget.Framebuffer, BlurFBO);
+        GL.Clear(ClearBufferMask.ColorBufferBit);
+        GL.UseProgram(BlurShader);
+
+        GL.ActiveTexture(TextureUnit.Texture0);
+        GL.BindTexture(TextureTarget.Texture2D, SSAOTex);
+        GL.Uniform1(GL.GetUniformLocation(BlurShader, "ssaoInput"), 0);
+
+        GL.DrawArrays(PrimitiveType.Triangles, 0, 6);
+        GL.BindVertexArray(0);
+
+        GL.Enable(EnableCap.DepthTest);
+        GL.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
+    }
+    /* Cleanup */public static void c() {
+        if(FBO != 0)        { GL.DeleteFramebuffer(FBO); FBO = 0; }
+        if(BlurFBO != 0)    { GL.DeleteFramebuffer(BlurFBO); BlurFBO = 0; }
+        if(SSAOTex != 0)    { GL.DeleteTexture(SSAOTex); SSAOTex = 0; }
+        if(BlurTex != 0)    { GL.DeleteTexture(BlurTex); BlurTex = 0; }
+        if(NoiseTex != 0)   { GL.DeleteTexture(NoiseTex); NoiseTex = 0; }
+        if(vao != 0)        { GL.DeleteVertexArray(vao); vao = 0; }
+        if(vbo != 0)        { GL.DeleteBuffer(vbo); vbo = 0; }
+        if(Shader != 0)     { GL.DeleteProgram(Shader); Shader = 0; }
+        if(BlurShader != 0) { GL.DeleteProgram(BlurShader); BlurShader = 0; }
+    }
+}
+/******** **********/
 //
