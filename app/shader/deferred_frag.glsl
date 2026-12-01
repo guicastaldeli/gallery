@@ -33,6 +33,7 @@ layout(binding = 0) uniform sampler2D gPosition;
 layout(binding = 1) uniform sampler2D gNormal;
 layout(binding = 2) uniform sampler2D gAlbedo;
 layout(binding = 3) uniform sampler2DShadow shadowMap;
+layout(binding = 4) uniform sampler2D ssaoTex;
 
 float calcShadow(vec3 worldPos, vec3 normal) {
     if(ubo.dirLightCount == 0) return 1.0;
@@ -71,7 +72,8 @@ void main() {
     mat4 invView = inverse(ubo.view);
     vec3 worldPos = (invView * vec4(posView, 1.0)).xyz;
 
-    vec3 result = baseColor * ubo.ambientColor.rgb * ubo.ambientColor.a;
+    float ao = texture(ssaoTex, fragUv).r;
+    vec3 result = baseColor * ubo.ambientColor.rgb * ubo.ambientColor.a * ao;
 
     for(int i = 0; i < ubo.dirLightCount; i++) {
         vec3 lightDir = normalize(-ubo.dirLights[i].direction.xyz);

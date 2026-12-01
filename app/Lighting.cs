@@ -330,6 +330,7 @@ public class LightingManager {
     public void Init() {
         ShadowMap.Init();
         GBuffer.Init();
+        SSAO.i();
     } 
 }
 //
@@ -500,17 +501,15 @@ public static class GBuffer {
      */
     public static void Render(Mesh mesh, Dictionary<string, List<DataInstance>> byType) {
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, FBO);
-
         GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
-
         GL.UseProgram(Shader);
 
         mesh.DrawInstances(byType, Shader);
 
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
-
         GL.Viewport(0, 0, Window.WINDOW_WIDTH, Window.WINDOW_HEIGHT);
     
+        SSAO.r(mesh);
         DeferredPass.r();
     }
 
@@ -579,6 +578,10 @@ public static class DeferredPass {
         GL.ActiveTexture(TextureUnit.Texture3);
         GL.BindTexture(TextureTarget.Texture2D, ShadowMap.DepthTexture);
         GL.Uniform1(GL.GetUniformLocation(Shader, "shadowMap"), 3);
+
+        GL.ActiveTexture(TextureUnit.Texture4);
+        GL.BindTexture(TextureTarget.Texture2D, SSAO.BlurTex);
+        GL.Uniform1(GL.GetUniformLocation(Shader, "ssaoTex"), 4);
 
         GL.BindVertexArray(vao);
         GL.DrawArrays(PrimitiveType.Triangles, 0, 6);
@@ -694,7 +697,7 @@ public static class SSAO {
         GL.BindTexture(TextureTarget.Texture2D, BlurTex);
         GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.R16f, width, height, 0, PixelFormat.Red, PixelType.Float, IntPtr.Zero);
     }
-    /* Render */ public static void r(Matrix4 proj) {
+    /* Render */ public static void r(Mesh mesh) {
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, FBO);
         GL.Clear(ClearBufferMask.ColorBufferBit);
         GL.Disable(EnableCap.DepthTest);
@@ -714,6 +717,7 @@ public static class SSAO {
 
         for(int i = 0; i < 64; i++) GL.Uniform3(GL.GetUniformLocation(Shader, $"samples[{i}]"), kernel[i].X, kernel[i].Y, kernel[i].Z);
 
+        var proj = mesh.GetCamera().GetProjectionMatrix();
         GL.UniformMatrix4(GL.GetUniformLocation(Shader, "proj"), false, ref proj);
         GL.Uniform2(GL.GetUniformLocation(Shader, "noiseScale"), Window.WINDOW_WIDTH/4.0f, Window.WINDOW_HEIGHT/4.0f);
 

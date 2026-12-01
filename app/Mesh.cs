@@ -297,6 +297,12 @@ public class Mesh {
         this.lightingManager = new LightingManager();
     }
 
+    // Get Camera
+    public Camera GetCamera() {
+        Camera v = camera;
+        return v;
+    }
+
     // Get Lighting Manager
     public LightingManager GetLightingManager() {
         LightingManager v = lightingManager;
