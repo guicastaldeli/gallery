@@ -441,40 +441,6 @@ public static class GBuffer {
         GL.BindTexture(TextureTarget.Texture2D, 0);
     }
 
-    // Compile Program
-    public static int CompileProgram() {
-        string vert = File.ReadAllText("app/shader/gbuffer_vert.glsl");
-        string frag = File.ReadAllText("app/shader/gbuffer_frag.glsl");
-
-        Console.WriteLine($"[gbuffer shader] gbuffer_vert.glsl  size={vert.Length} chars");
-        Console.WriteLine($"[gbuffer shader] gbuffer_frag.glsl  size={frag.Length} chars");
-
-        int v = GL.CreateShader(ShaderType.VertexShader);
-        GL.ShaderSource(v, vert); 
-        GL.CompileShader(v);
-        GL.GetShader(v, ShaderParameter.CompileStatus, out int ok); 
-        if(ok == 0) throw new Exception("gbuffer_vert.glsl: " + GL.GetShaderInfoLog(v));
-
-        int f = GL.CreateShader(ShaderType.FragmentShader);
-        GL.ShaderSource(f, frag);
-        GL.CompileShader(f);
-        GL.GetShader(f, ShaderParameter.CompileStatus, out int ok2);
-        if(ok2 == 0) throw new Exception("gbuffer_frag.glsl: " + GL.GetShaderInfoLog(f));
-
-        // Compile Program here too.
-        
-        int p = GL.CreateProgram();
-        GL.AttachShader(p, v);
-        GL.AttachShader(p, f);
-        GL.LinkProgram(p);
-        GL.GetProgram(p, GetProgramParameterName.LinkStatus, out int linked);
-        if(linked == 0) throw new Exception("shadow program link: " + GL.GetProgramInfoLog(p));
-
-        GL.DeleteShader(v);
-        GL.DeleteShader(f);
-        return p;
-    }
-
     /**
      * Init
      */
@@ -522,7 +488,9 @@ public static class GBuffer {
 
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
     
-        Shader = CompileProgram();
+        string vert = "gbuffer_vert.glsl";
+        string frag = "gbuffer_frag.glsl";
+        Shader = App.Shader.Compile(vert, frag);
 
         DeferredPass.i();
     }
@@ -561,7 +529,8 @@ public static class GBuffer {
 
 /********* Deferred Pass ***********/
 public static class DeferredPass {
-    private static int vao, vbo, shader;
+    public static int Shader { get; private set; }
+    private static int vao, vbo;
     private static readonly float[] quad = {
         -1f, -1f,  0f, 0f,
          1f, -1f,  1f, 0f,
@@ -572,28 +541,9 @@ public static class DeferredPass {
     };
 
     /* Init */ public static void i() {
-        string vert = File.ReadAllText("app/shader/deferred_vert.glsl");
-        string frag = File.ReadAllText("app/shader/deferred_frag.glsl");
-
-        int v = GL.CreateShader(ShaderType.VertexShader);
-        GL.ShaderSource(v, vert); GL.CompileShader(v);
-        GL.GetShader(v, ShaderParameter.CompileStatus, out int ok);
-        if(ok == 0) throw new Exception("deferred_vert: " + GL.GetShaderInfoLog(v));
-
-        int f = GL.CreateShader(ShaderType.FragmentShader);
-        GL.ShaderSource(f, frag); GL.CompileShader(f);
-        GL.GetShader(f, ShaderParameter.CompileStatus, out int ok2);
-        if(ok2 == 0) throw new Exception("deferred_frag: " + GL.GetShaderInfoLog(f));
-
-        // Compile Program here too!.
-
-        shader = GL.CreateProgram();
-        GL.AttachShader(shader, v); 
-        GL.AttachShader(shader, f);
-        GL.LinkProgram(shader);
-        GL.GetProgram(shader, GetProgramParameterName.LinkStatus, out int linked);
-        if(linked == 0) throw new Exception("deferred link: " + GL.GetProgramInfoLog(shader));
-        GL.DeleteShader(v); GL.DeleteShader(f);
+        string vert = "deferred_vert.glsl";
+        string frag = "deferred_frag.glsl";
+        Shader = App.Shader.Compile(vert, frag);
 
         vao = GL.GenVertexArray();
         GL.BindVertexArray(vao);
@@ -612,23 +562,23 @@ public static class DeferredPass {
         GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
         GL.Disable(EnableCap.DepthTest);
 
-        GL.UseProgram(shader);
+        GL.UseProgram(Shader);
 
         GL.ActiveTexture(TextureUnit.Texture0);
         GL.BindTexture(TextureTarget.Texture2D, GBuffer.PositionTex);
-        GL.Uniform1(GL.GetUniformLocation(shader, "gPosition"), 0);
+        GL.Uniform1(GL.GetUniformLocation(Shader, "gPosition"), 0);
 
         GL.ActiveTexture(TextureUnit.Texture1);
         GL.BindTexture(TextureTarget.Texture2D, GBuffer.NormalTex);
-        GL.Uniform1(GL.GetUniformLocation(shader, "gNormal"), 1);
+        GL.Uniform1(GL.GetUniformLocation(Shader, "gNormal"), 1);
 
         GL.ActiveTexture(TextureUnit.Texture2);
         GL.BindTexture(TextureTarget.Texture2D, GBuffer.AlbedoTex);
-        GL.Uniform1(GL.GetUniformLocation(shader, "gAlbedo"), 2);
+        GL.Uniform1(GL.GetUniformLocation(Shader, "gAlbedo"), 2);
 
         GL.ActiveTexture(TextureUnit.Texture3);
         GL.BindTexture(TextureTarget.Texture2D, ShadowMap.DepthTexture);
-        GL.Uniform1(GL.GetUniformLocation(shader, "shadowMap"), 3);
+        GL.Uniform1(GL.GetUniformLocation(Shader, "shadowMap"), 3);
 
         GL.BindVertexArray(vao);
         GL.DrawArrays(PrimitiveType.Triangles, 0, 6);
@@ -636,10 +586,10 @@ public static class DeferredPass {
 
         GL.Enable(EnableCap.DepthTest);
     }
-    /* Cleanup */public static void c() {
+    /* Cleanup */ public static void c() {
         if(vao != 0) { GL.DeleteVertexArray(vao); vao = 0; }
         if(vbo != 0) { GL.DeleteBuffer(vbo); vbo = 0; }
-        if(shader != 0) { GL.DeleteProgram(shader); shader = 0; }
+        if(Shader != 0) { GL.DeleteProgram(Shader); Shader = 0; }
     }
 }
 /********* ********/
@@ -666,7 +616,7 @@ public static class SSAO {
         -1f,  1f,  0f, 1f,
     };
 
-    /* Init */public static void i() {
+    /* Init */ public static void i() {
         var rng = new Random(42);
         for(int i = 0; i < 64; i++) {
             var s = new Vector3(
@@ -732,19 +682,19 @@ public static class SSAO {
         GL.EnableVertexAttribArray(1);
         GL.BindVertexArray(0);
 
-        string vert = "";
-        string frag = "";
-        string bshader = "";
+        string vert = "ssao_vert.glsl";
+        string frag = "ssao_frag.glsl";
+        string bshader = "ssao_blur_frag.glsl";
         Shader = App.Shader.Compile(vert, frag);
-        BlurShader = App.Shader.Compile(bshader);
+        BlurShader = App.Shader.Compile(vert, bshader);
     }
-    /* Resize */public static void rs(int width, int height) {
+    /* Resize */ public static void rs(int width, int height) {
         GL.BindTexture(TextureTarget.Texture2D, SSAOTex);
         GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.R16f, width, height, 0, PixelFormat.Red, PixelType.Float, IntPtr.Zero);
         GL.BindTexture(TextureTarget.Texture2D, BlurTex);
         GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.R16f, width, height, 0, PixelFormat.Red, PixelType.Float, IntPtr.Zero);
     }
-    /* Render */public static void r(Matrix4 proj) {
+    /* Render */ public static void r(Matrix4 proj) {
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, FBO);
         GL.Clear(ClearBufferMask.ColorBufferBit);
         GL.Disable(EnableCap.DepthTest);
@@ -784,7 +734,7 @@ public static class SSAO {
         GL.Enable(EnableCap.DepthTest);
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
     }
-    /* Cleanup */public static void c() {
+    /* Cleanup */ public static void c() {
         if(FBO != 0)        { GL.DeleteFramebuffer(FBO); FBO = 0; }
         if(BlurFBO != 0)    { GL.DeleteFramebuffer(BlurFBO); BlurFBO = 0; }
         if(SSAOTex != 0)    { GL.DeleteTexture(SSAOTex); SSAOTex = 0; }

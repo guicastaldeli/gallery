@@ -118,8 +118,53 @@ public class Shader {
     /**
      * Compile
      */
-    public static int Compile(string vert = "", string frag = "") {
-        return 0; //COmpile program <-- here!!!...
+    public static int Compile(string vertPath, string fragPath) {
+        string src = "app/shader/";
+        string vertSrc = ReadFile(src + vertPath);
+        string fragSrc = ReadFile(src + fragPath);
+
+        Console.WriteLine($"[shader] {vertPath}  size={vertSrc.Length} chars");
+        Console.WriteLine($"[shader] {fragPath}  size={fragSrc.Length} chars");
+
+        int v = GL.CreateShader(ShaderType.VertexShader);
+        GL.ShaderSource(v, vertSrc);
+        GL.CompileShader(v);
+        GL.GetShader(v, ShaderParameter.CompileStatus, out int okV);
+        if(okV == 0) {
+            string log = GL.GetShaderInfoLog(v);
+            GL.DeleteShader(v);
+            throw new Exception($"vert compile failed ({vertPath}):\n{log}");
+        }
+
+        int f = GL.CreateShader(ShaderType.FragmentShader);
+        GL.ShaderSource(f, fragSrc);
+        GL.CompileShader(f);
+        GL.GetShader(f, ShaderParameter.CompileStatus, out int okF);
+        if(okF == 0) {
+            string log = GL.GetShaderInfoLog(f);
+            GL.DeleteShader(v);
+            GL.DeleteShader(f);
+            throw new Exception($"frag compile failed ({fragPath}):\n{log}");
+        }
+
+        int p = GL.CreateProgram();
+        GL.AttachShader(p, v);
+        GL.AttachShader(p, f);
+        GL.LinkProgram(p);
+        GL.GetProgram(p, GetProgramParameterName.LinkStatus, out int linked);
+        if(linked == 0) {
+            string log = GL.GetProgramInfoLog(p);
+            GL.DeleteShader(v);
+            GL.DeleteShader(f);
+            GL.DeleteProgram(p);
+            throw new Exception($"program link failed ({vertPath} + {fragPath}):\n{log}");
+        }
+
+        GL.DetachShader(p, v);
+        GL.DetachShader(p, f);
+        GL.DeleteShader(v);
+        GL.DeleteShader(f);
+        return p;
     }
 
     /**
