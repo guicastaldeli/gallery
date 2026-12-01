@@ -116,6 +116,13 @@ public class Shader {
     }
 
     /**
+     * Compile
+     */
+    public static int Compile(string vert = "", string frag = "") {
+        return 0; //COmpile program <-- here!!!...
+    }
+
+    /**
      * Init
      */
     public void Init() {

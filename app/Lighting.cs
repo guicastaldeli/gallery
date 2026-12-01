@@ -382,7 +382,7 @@ public static class ShadowMap {
 
         string vert = "shadow_vert.glsl";
         string frag = "shadow_frag.glsl";
-        Shader = App.Shader.CompileProgram(vert, frag);
+        Shader = App.Shader.Compile(vert, frag);
     }
 
     /**
@@ -734,8 +734,9 @@ public static class SSAO {
 
         string vert = "";
         string frag = "";
-        Shader = App.Shader.CompileProgram(vert, frag);
-        BlurShader = App.Shader.CompileProgram(vert, frag);
+        string bshader = "";
+        Shader = App.Shader.Compile(vert, frag);
+        BlurShader = App.Shader.Compile(bshader);
     }
     /* Resize */public static void rs(int width, int height) {
         GL.BindTexture(TextureTarget.Texture2D, SSAOTex);
