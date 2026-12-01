@@ -1,7 +1,7 @@
 #version 430 core
 
 layout(location = 0) in vec2 fragUv;
-layout(location = 0) in float outOcclusion;
+layout(location = 0) out float outOcclusion;
 
 uniform sampler2D gPosition;
 uniform sampler2D gNormal;
