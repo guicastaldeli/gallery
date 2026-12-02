@@ -46,7 +46,7 @@ float calcShadow(vec3 worldPos, vec3 normal) {
 
     if(any(lessThan(projCoords, vec3(0.0))) || any(greaterThan(projCoords, vec3(1.0)))) return 1.0;
 
-    float bias = 0.0001;
+    float bias = max(0.0025 * (1.0 - cosTheta), 0.0001);
     vec2 texelSize = 1.0 / vec2(ubo.shadowMapWidth, ubo.shadowMapHeight);
     float shadow = 0.0;
     for(int x = -1; x <= 1; x++) {
@@ -62,7 +62,7 @@ void main() {
     vec3 posView = texture(gPosition, fragUv).rgb;
     vec3 normal = normalize(texture(gNormal, fragUv).rgb);
     vec4 albedo = texture(gAlbedo, fragUv);
-    if(albedo.a < 0.01) {
+    if(albedo.a < 0.01 || length(posView) < 0.001) {
         outColor = vec4(0.5, 0.5, 0.5, 1.0);
         return;
     }
@@ -71,15 +71,16 @@ void main() {
 
     mat4 invView = inverse(ubo.view);
     vec3 worldPos = (invView * vec4(posView, 1.0)).xyz;
+    vec3 worldNormal = normalize(mat3(invView) * normal);
 
     float ao = texture(ssaoTex, fragUv).r;
     vec3 result = baseColor * ubo.ambientColor.rgb * ubo.ambientColor.a * ao;
 
     for(int i = 0; i < ubo.dirLightCount; i++) {
         vec3 lightDir = normalize(-ubo.dirLights[i].direction.xyz);
-        float diff = max(dot(normal, lightDir), 0.0);
-        float shadow = (i == 0) ? calcShadow(worldPos, normal) : 1.0;
-        result += baseColor * diff * ubo.dirLights[i].color.rgb * ubo.dirLights[i].color.a * shadow;
+        float diff = max(dot(worldNormal, lightDir), 0.0);
+        float shadow = (i == 0) ? calcShadow(worldPos, worldNormal) : 1.0;
+        result += baseColor * diff * ubo.dirLights[i].color.rgb * ubo.dirLights[i].color.a * shadow * ao;
     }
     for(int i = 0; i < ubo.pointLightCount; i++) {
         vec3 toLight = ubo.pointLights[i].position.xyz - worldPos;
@@ -87,8 +88,8 @@ void main() {
         float radius = 10.0;
         if(dist > radius) continue;
         float att = pow(1.0 - dist / radius, 2.0);
-        float diff = max(dot(normal, normalize(toLight)), 0.0);
-        result += baseColor * diff * ubo.pointLights[i].color.rgb * ubo.pointLights[i].color.a * att;
+        float diff = max(dot(worldNormal, normalize(toLight)), 0.0);
+        result += baseColor * diff * ubo.pointLights[i].color.rgb * ubo.pointLights[i].color.a * att * ao;
     }
 
     outColor = vec4(result, 1.0);

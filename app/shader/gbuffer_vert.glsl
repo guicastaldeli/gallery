@@ -65,7 +65,8 @@ void main() {
     vec4 viewPos = ubo.view * worldPos;
 
     fragPosView = viewPos.xyz;
-    fragNormalView = normalize(mat3(ubo.view) * mat3(me.model) * inNormal);
+    mat3 normalMatrix = transpose(inverse(mat3(me.model)));
+    fragNormalView = normalize(mat3(ubo.view) * normalMatrix * inNormal);
     fragAlbedo = inColor * me.color;
 
     gl_Position = ubo.proj * viewPos;

@@ -501,12 +501,15 @@ public static class GBuffer {
      */
     public static void Render(Mesh mesh, Dictionary<string, List<DataInstance>> byType) {
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, FBO);
+        
+        GL.ClearColor(0.0f, 0.0f, 0.0f, 0.0f);
         GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
+        
         GL.UseProgram(Shader);
-
         mesh.DrawInstances(byType, Shader);
 
         GL.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
+        GL.ClearColor(0.5f, 0.5f, 0.5f, 1.0f);
         GL.Viewport(0, 0, Window.WINDOW_WIDTH, Window.WINDOW_HEIGHT);
     
         SSAO.r(mesh);
@@ -655,6 +658,8 @@ public static class SSAO {
         GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.R16f, Window.WINDOW_WIDTH, Window.WINDOW_HEIGHT, 0, PixelFormat.Red, PixelType.Float, IntPtr.Zero);
         GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Nearest);
         GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Nearest);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)TextureWrapMode.ClampToEdge);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)TextureWrapMode.ClampToEdge);
         GL.FramebufferTexture2D(FramebufferTarget.Framebuffer, FramebufferAttachment.ColorAttachment0, TextureTarget.Texture2D, SSAOTex, 0);
         if(GL.CheckFramebufferStatus(FramebufferTarget.Framebuffer) != FramebufferErrorCode.FramebufferComplete) {
             throw new Exception("SSAO FBO Incomplete!");
@@ -667,6 +672,8 @@ public static class SSAO {
         GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.R16f, Window.WINDOW_WIDTH, Window.WINDOW_HEIGHT, 0, PixelFormat.Red, PixelType.Float, IntPtr.Zero);
         GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Nearest);
         GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Nearest);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)TextureWrapMode.ClampToEdge);
+        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)TextureWrapMode.ClampToEdge);
         GL.FramebufferTexture2D(FramebufferTarget.Framebuffer, FramebufferAttachment.ColorAttachment0, TextureTarget.Texture2D, BlurTex, 0);
         if(GL.CheckFramebufferStatus(FramebufferTarget.Framebuffer) != FramebufferErrorCode.FramebufferComplete) {
             throw new Exception("SSAO Blur FBO incomplete");

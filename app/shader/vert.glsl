@@ -83,5 +83,7 @@ void main() {
     fragEmissiveColor = me.emissiveColor;
     fragHasFog = me.hasFog;
     fragPosWorld = worldPos.xyz;
-    fragNormal = normalize(mat3(me.model) * inNormal);
+
+    mat3 normalMatrix = transpose(inverse(mat3(me.model)));
+    fragNormal = normalize(normalMatrix * inNormal);
 }

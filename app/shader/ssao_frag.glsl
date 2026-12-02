@@ -11,7 +11,7 @@ uniform mat4 proj;
 uniform vec2 noiseScale;
 
 const float radius = 0.5;
-const float bias = 0.025;
+const float bias = 0.005;
 
 void main() {
     vec3 fragPos = texture(gPosition, fragUv).xyz;
@@ -31,10 +31,12 @@ void main() {
         vec4 offset = proj * vec4(samplePos, 1.0);
         offset.xyz /= offset.w;
         offset.xyz = offset.xyz * 0.5 + 0.5;
+        if(offset.x < 0.0 || offset.x > 1.0 || offset.y < 0.0 || offset.y > 1.0) continue;
 
         float sampleDepth = texture(gPosition, offset.xy).z;
-        float rangeCheck = smoothstep(0.0, 1.0, radius / abs(fragPos.z - sampleDepth));
-        occlusion += (sampleDepth >= samplePos.z + bias ? 1.0 : 0.0) * rangeCheck;
+        float d = abs(fragPos.z - sampleDepth);
+        float rangeCheck = smoothstep(0.0, 1.0, radius / max(d, 1e-4));
+        occlusion += (sampleDepth >= samplePos.z + bias ? 1.0 : 0.0) * rangeCheck;    
     }
 
     outOcclusion = 1.0 - (occlusion / 64.0);

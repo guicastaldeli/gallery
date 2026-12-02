@@ -46,6 +46,11 @@ public class Scene {
         mesh.SetPosition(id2, 3.0f, 1.0f, -3.0f);
         collisionManager.Set(id2, CollisionType.STATIC_COLLIDER);
 
+        uint id3 = 99999999;
+        mesh.Load(id3, "cube");
+        mesh.SetPosition(id3, 4.0f, 1.0f, -4.0f);
+        collisionManager.Set(id3, CollisionType.STATIC_COLLIDER);
+
         for(int x = 0; x < TERRAIN_COLS; x++) {
             for(int z = 0; z < TERRAIN_ROWS; z++) {
                 uint id = Id.Next();
