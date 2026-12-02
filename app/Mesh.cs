@@ -38,8 +38,6 @@ public struct DataInstance {
     public float _pad3;
     public Vector3 emissiveColor;
     public uint hasFog;
-    public Vector4 ao0;
-    public Vector4 ao1;
     public const int Stride = 128;
 }
 //
@@ -277,47 +275,6 @@ public class Mesh {
         return m;
     }
 
-    private readonly Dictionary<uint, (Vector4 ao0, Vector4 ao1)> cornerAOs = new();
-    private readonly Dictionary<uint, Vector3> placedPositions = new();
-
-    public void SetCornerAO(uint id, float[] ao) {
-        cornerAOs[id] = (
-            new Vector4(ao[0], ao[1], ao[2], ao[3]),
-            new Vector4(ao[4], ao[5], ao[6], ao[7])
-        );
-    }
-
-    private void BakeAO() {
-        var occupied = new HashSet<(int, int, int)>();
-        foreach(var (_, pos) in placedPositions) {
-            occupied.Add(((int)MathF.Round(pos.X), (int)MathF.Round(pos.Y), (int)MathF.Round(pos.Z)));
-        }
-        foreach(var (id, pos) in placedPositions) {
-            int px = (int)MathF.Round(pos.X);
-            int py = (int)MathF.Round(pos.Y);
-            int pz = (int)MathF.Round(pos.Z);
-            SetCornerAO(id, ComputeCornerAO(px, py, pz, occupied));
-        }
-    }
-
-    private float[] ComputeCornerAO(int px, int py, int pz, HashSet<(int, int, int)> occupied) {
-        bool S(int dx, int dy, int dz) => occupied.Contains((px+dx, py+dy, pz+dz));
-        float AO(bool s1, bool s2, bool corner) {
-            if(s1 && s2) return 0.0f;
-            return (3.0f - (s1?1:0) - (s2?1:0) - (corner?1:0)) / 3.0f;
-        }
-        
-        return new float[] {
-            AO(S(-1,0,0), S(0,-1,0), S(-1,-1, 0)),
-            AO(S( 1,0,0), S(0,-1,0), S( 1,-1, 0)),
-            AO(S(-1,0,0), S(0, 1,0), S(-1, 1, 0)), 
-            AO(S( 1,0,0), S(0, 1,0), S( 1, 1, 0)),
-            AO(S(-1,0,0), S(0,-1,0), S(-1,-1, 0)),
-            AO(S( 1,0,0), S(0,-1,0), S( 1,-1, 0)),
-            AO(S(-1,0,0), S(0, 1,0), S(-1, 1, 0)),
-            AO(S( 1,0,0), S(0, 1,0), S( 1, 1, 0)),
-        };
-    }
     /* */
 
     private readonly Dictionary<string, BufferData> bufferMeshes = new();
@@ -523,16 +480,12 @@ public class Mesh {
             if(!transforms.TryGetValue(e.id, out var t)) continue;
             if(!byType.TryGetValue(e.type, out var list)) byType[e.type] = list = new List<DataInstance>();
 
-            var (ao0, ao1) = cornerAOs.TryGetValue(e.id, out var ao) ? ao : (Vector4.One, Vector4.One);
-
             list.Add(new DataInstance {
                 model = t.GetModelMatrix(),
                 texId = textureIds.TryGetValue(e.id, out var tex) ? tex : 0u,
                 hasTexture = textureIds.ContainsKey(e.id) ? 1u : 0u,
                 hasLit = hasLitIds.TryGetValue(e.id, out var lit) ? lit : 1u,
-                color = t.Color,
-                ao0 = ao0,
-                ao1 = ao1
+                color = t.Color
             });
         }
         return byType;
@@ -582,8 +535,6 @@ public class Mesh {
         if(!pendingInstances.Exists(e => e.id == id)) {
             pendingInstances.Add(new InstanceEntry { id = id, type = type });
         }
-
-        BakeAO();
     }
 
     /**

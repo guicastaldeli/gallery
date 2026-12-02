@@ -8,11 +8,20 @@ uniform sampler2D ssaoInput;
 void main() {
     vec2 texelSize = 1.0 / vec2(textureSize(ssaoInput, 0));
     float result = 0.0;
-    for(int x = -2; x <= 2; x++) {
-        for(int y = -2; y <= 2; y++) {
-            vec2 uv = clamp(fragUv + vec2(x, y) * texelSize, vec2(0.0), vec2(1.0));
-            result += texture(ssaoInput, uv).r;
+    float totalWeight = 0.0;
+
+    int v = 8;
+    for(int x = -v; x <= v; x++) {
+        for(int y = -v; y <= v; y++) {
+            vec2 uv = fragUv + vec2(x, y) * texelSize;
+            if(uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) continue;
+            
+            float weight = exp(-float(x*x + y*y) / 32.0);
+            result += texture(ssaoInput, uv).r * weight;
+            totalWeight += weight;
         }
     }
-    outColor = clamp(result / 25.0, 0.0, 1.0);
+
+    if(totalWeight == 0) { outColor = 1.0; return; }
+    outColor = clamp(result / totalWeight, 0.0, 1.0);
 }

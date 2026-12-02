@@ -431,7 +431,7 @@ public static class GBuffer {
     // Resize
     public static void Resize(int width, int height) {
         GL.BindTexture(TextureTarget.Texture2D, PositionTex);
-        GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.R16f, width, height, 0, PixelFormat.Rgb, PixelType.Float, IntPtr.Zero);
+        GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.Rgb32f, width, height, 0, PixelFormat.Rgba, PixelType.Float, IntPtr.Zero);
 
         GL.BindTexture(TextureTarget.Texture2D, NormalTex);
         GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.Rgb16f, width, height, 0, PixelFormat.Rgb, PixelType.Float, IntPtr.Zero);
@@ -451,7 +451,7 @@ public static class GBuffer {
 
         PositionTex = GL.GenTexture();
         GL.BindTexture(TextureTarget.Texture2D, PositionTex);
-        GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.Rgb16f, Window.WINDOW_WIDTH, Window.WINDOW_HEIGHT, 0, PixelFormat.Rgb, PixelType.Float, IntPtr.Zero);
+        GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.Rgb32f, Window.WINDOW_WIDTH, Window.WINDOW_HEIGHT, 0, PixelFormat.Rgba, PixelType.Float, IntPtr.Zero);
         GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Nearest);
         GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Nearest);
         GL.FramebufferTexture2D(FramebufferTarget.Framebuffer, FramebufferAttachment.ColorAttachment0, TextureTarget.Texture2D, PositionTex, 0);
@@ -631,7 +631,6 @@ public static class SSAO {
                 (float)rng.NextDouble()
             );
             s = Vector3.Normalize(s);
-            s *= (float)rng.NextDouble();
             float scale = i / 64.0f;
             scale = 0.1f + scale * scale * 0.9f;
             kernel[i] = s * scale;

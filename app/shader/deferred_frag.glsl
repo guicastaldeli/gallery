@@ -46,7 +46,7 @@ float calcShadow(vec3 worldPos, vec3 normal) {
 
     if(any(lessThan(projCoords, vec3(0.0))) || any(greaterThan(projCoords, vec3(1.0)))) return 1.0;
 
-    float bias = max(0.0025 * (1.0 - cosTheta), 0.0001);
+    float bias = max(0.005 * (1.0 - cosTheta), 0.001); 
     vec2 texelSize = 1.0 / vec2(ubo.shadowMapWidth, ubo.shadowMapHeight);
     float shadow = 0.0;
     for(int x = -1; x <= 1; x++) {
@@ -62,10 +62,6 @@ void main() {
     vec3 posView = texture(gPosition, fragUv).rgb;
     vec3 normal = normalize(texture(gNormal, fragUv).rgb);
     vec4 albedo = texture(gAlbedo, fragUv);
-    if(albedo.a < 0.01 || length(posView) < 0.001) {
-        outColor = vec4(0.5, 0.5, 0.5, 1.0);
-        return;
-    }
 
     vec3 baseColor = albedo.rgb;
 

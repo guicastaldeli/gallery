@@ -6,8 +6,8 @@ using OpenTK.Windowing.Common;
 using OpenTK.Windowing.Desktop;
 
 public class Window : NativeWindow {
-    public static int WINDOW_WIDTH = 784;
-    public static int WINDOW_HEIGHT = 440;
+    public static int WINDOW_WIDTH = 1280;//784;
+    public static int WINDOW_HEIGHT = 720;//440;
     private static string WINDOW_TITLE = "Gallery";
 
     public bool IsRunning => !IsExiting;

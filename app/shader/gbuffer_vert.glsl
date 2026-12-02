@@ -40,8 +40,6 @@ struct InstanceData {
     float pad3;
     vec3 emissiveColor;
     uint hasFog;
-    vec4 ao0;
-    vec4 ao1;
 };
 
 layout(std430, binding = 0) buffer InstanceBuffer {
@@ -59,15 +57,10 @@ layout(location = 3) in vec3 inColor;
 layout(location = 0) out vec3 fragPosView;
 layout(location = 1) out vec3 fragNormalView;
 layout(location = 2) out vec3 fragAlbedo;
-layout(location = 3) out float fragAO;
 
 void main() {
     uint idx = Instance + uint(gl_InstanceID);
     InstanceData me = instances[idx];
-
-    int corner = corners[gl_VertexID % 24];
-    float ao = corner < 4 ? me.ao0[corner] : me.ao1[corner - 4];
-    fragAO = ao;
 
     vec4 worldPos = me.model * vec4(inPosition, 1.0);
     vec4 viewPos = ubo.view * worldPos;
