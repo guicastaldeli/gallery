@@ -38,6 +38,8 @@ public struct DataInstance {
     public float _pad3;
     public Vector3 emissiveColor;
     public uint hasFog;
+    public Vector4 ao0;
+    public Vector4 ao1;
     public const int Stride = 128;
 }
 //
@@ -79,13 +81,13 @@ public class Mesh {
         public List<float> vertices = new();
         public List<uint> indices = new();
         public Vector3 minBounds, maxBounds;
+        public int[] corners = Array.Empty<int>();
     }
 
     private static readonly Dictionary<string, MeshData> _data = BuildData();
     private static Dictionary<string, MeshData> Data() => _data;
     private static Dictionary<string, MeshData> BuildData() {
         var m = new Dictionary<string, MeshData>();
-
         /* Triangle */
         m["triangle"] = new MeshData {
             vertices = new List<float> {
@@ -146,6 +148,13 @@ public class Mesh {
             },
             minBounds = new Vector3(-0.5f,-0.5f,-0.5f),
             maxBounds = new Vector3( 0.5f, 0.5f, 0.5f),
+            corners = new int[] {
+                4, 5, 7, 6,
+                6, 7, 3, 2,
+                0, 1, 5, 4,
+                5, 1, 3, 7,
+                0, 4, 6, 2
+            }
         };
         /* Sphere */
         m["sphere"] = ((Func<MeshData>)(() => {
@@ -266,6 +275,48 @@ public class Mesh {
             };
         }))();
         return m;
+    }
+
+    private readonly Dictionary<uint, (Vector4 ao0, Vector4 ao1)> cornerAOs = new();
+    private readonly Dictionary<uint, Vector3> placedPositions = new();
+
+    public void SetCornerAO(uint id, float[] ao) {
+        cornerAOs[id] = (
+            new Vector4(ao[0], ao[1], ao[2], ao[3]),
+            new Vector4(ao[4], ao[5], ao[6], ao[7])
+        );
+    }
+
+    private void BakeAO() {
+        var occupied = new HashSet<(int, int, int)>();
+        foreach(var (_, pos) in placedPositions) {
+            occupied.Add(((int)MathF.Round(pos.X), (int)MathF.Round(pos.Y), (int)MathF.Round(pos.Z)));
+        }
+        foreach(var (id, pos) in placedPositions) {
+            int px = (int)MathF.Round(pos.X);
+            int py = (int)MathF.Round(pos.Y);
+            int pz = (int)MathF.Round(pos.Z);
+            SetCornerAO(id, ComputeCornerAO(px, py, pz, occupied));
+        }
+    }
+
+    private float[] ComputeCornerAO(int px, int py, int pz, HashSet<(int, int, int)> occupied) {
+        bool S(int dx, int dy, int dz) => occupied.Contains((px+dx, py+dy, pz+dz));
+        float AO(bool s1, bool s2, bool corner) {
+            if(s1 && s2) return 0.0f;
+            return (3.0f - (s1?1:0) - (s2?1:0) - (corner?1:0)) / 3.0f;
+        }
+        
+        return new float[] {
+            AO(S(-1,0,0), S(0,-1,0), S(-1,-1, 0)),
+            AO(S( 1,0,0), S(0,-1,0), S( 1,-1, 0)),
+            AO(S(-1,0,0), S(0, 1,0), S(-1, 1, 0)), 
+            AO(S( 1,0,0), S(0, 1,0), S( 1, 1, 0)),
+            AO(S(-1,0,0), S(0,-1,0), S(-1,-1, 0)),
+            AO(S( 1,0,0), S(0,-1,0), S( 1,-1, 0)),
+            AO(S(-1,0,0), S(0, 1,0), S(-1, 1, 0)),
+            AO(S( 1,0,0), S(0, 1,0), S( 1, 1, 0)),
+        };
     }
     /* */
 
@@ -464,7 +515,6 @@ public class Mesh {
         GL.BindBufferBase(BufferRangeTarget.ShaderStorageBuffer, InstanceBinding, instanceSsb);
         GL.MemoryBarrier(MemoryBarrierFlags.ShaderStorageBarrierBit);
     }
-    /** */
 
     // Build By Type
     private Dictionary<string, List<DataInstance>> BuildByType() {
@@ -473,12 +523,16 @@ public class Mesh {
             if(!transforms.TryGetValue(e.id, out var t)) continue;
             if(!byType.TryGetValue(e.type, out var list)) byType[e.type] = list = new List<DataInstance>();
 
+            var (ao0, ao1) = cornerAOs.TryGetValue(e.id, out var ao) ? ao : (Vector4.One, Vector4.One);
+
             list.Add(new DataInstance {
                 model = t.GetModelMatrix(),
                 texId = textureIds.TryGetValue(e.id, out var tex) ? tex : 0u,
                 hasTexture = textureIds.ContainsKey(e.id) ? 1u : 0u,
                 hasLit = hasLitIds.TryGetValue(e.id, out var lit) ? lit : 1u,
-                color = t.Color
+                color = t.Color,
+                ao0 = ao0,
+                ao1 = ao1
             });
         }
         return byType;
@@ -488,12 +542,17 @@ public class Mesh {
     public void DrawInstances(Dictionary<string, List<DataInstance>> byType, int program) {
         int offset = 0;
         int instanceLoc = GL.GetUniformLocation(program, "Instance");
+        int cornersLoc = GL.GetUniformLocation(program, "corners");
 
         foreach(var (type, instances) in byType) {
             var d = bufferMeshes[type];
             GL.BindVertexArray(d.vao);
-
             GL.Uniform1(instanceLoc, offset);
+
+            if(Data().TryGetValue(type, out var mdata) && cornersLoc >= 0) {
+                int[] c = mdata.corners.Length > 0 ? mdata.corners : new int[24];
+                GL.Uniform1(cornersLoc, c.Length, c);
+            }
 
             GL.DrawElementsInstanced(
                 PrimitiveType.Triangles,
@@ -523,6 +582,8 @@ public class Mesh {
         if(!pendingInstances.Exists(e => e.id == id)) {
             pendingInstances.Add(new InstanceEntry { id = id, type = type });
         }
+
+        BakeAO();
     }
 
     /**

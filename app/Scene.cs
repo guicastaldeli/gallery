@@ -44,11 +44,13 @@ public class Scene {
         uint id2 = 9999999;
         mesh.Load(id2, "cube");
         mesh.SetPosition(id2, 3.0f, 1.0f, -3.0f);
+        //mesh.SetColor(id2, 0.5f, 0.5f, 0.5f);
         collisionManager.Set(id2, CollisionType.STATIC_COLLIDER);
 
         uint id3 = 99999999;
         mesh.Load(id3, "cube");
         mesh.SetPosition(id3, 4.0f, 1.0f, -4.0f);
+        //mesh.SetColor(id3, 0.5f, 0.5f, 0.5f);
         collisionManager.Set(id3, CollisionType.STATIC_COLLIDER);
 
         for(int x = 0; x < TERRAIN_COLS; x++) {
@@ -60,6 +62,7 @@ public class Scene {
                 float px = (x - TERRAIN_COLS / v) * cx;
                 float pz = (z - TERRAIN_ROWS / v) * cz;
                 mesh.SetPosition(id, px, POS_Y, pz);
+                //mesh.SetColor(id, 0.2f, 0.2f, 0.2f);
 
                 collisionManager.Set(id, CollisionType.STATIC_COLLIDER);
             }
