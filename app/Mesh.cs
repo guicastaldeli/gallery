@@ -279,7 +279,14 @@ public class Mesh {
         return m;
     }
 
+    private static void RegisterData(string type, MeshData data) {
+        if(_data.ContainsKey(type)) throw new Exception($"Mesh.RegisterData: type '{type}' already registered");
+        _data[type] = data;
+    }
     /* */
+
+    private static string F_RESOURCE_PATH = "app/resouce/";
+    public static string ResourcePath(string path) => Path.Combine(F_RESOURCE_PATH, path);
 
     private readonly Dictionary<string, BufferData> bufferMeshes = new();
     private readonly Dictionary<uint, Transform> transforms = new();
@@ -538,9 +545,109 @@ public class Mesh {
         GL.BindVertexArray(0);
     }
 
+    // Parse Obj
+    private static MeshData ParseObj(string path) {
+        var positions = new List<Vector3>();
+        var normals = new List<Vector3>();
+        var uvs = new List<Vector2>();
+
+        var outVerts = new List<float>();
+        var outIndices = new List<uint>();
+        var vertexCache = new Dictionary<(int, int, int), uint>();
+
+        Vector3 min = new(float.PositiveInfinity);
+        Vector3 max = new(float.NegativeInfinity);
+
+        var faceRecords = new List<(int v, int vt, int vn)[]>();
+        foreach(var rawLine in File.ReadLines(path)) {
+            string line = rawLine.Trim();
+            if(line.Length == 0 || line[0] == '#') continue;
+
+            var parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if(parts.Length == 0) continue;
+
+            switch(parts[0]) {
+                case "v": {
+                    float x = ParseFloat.P(parts[1]);
+                    float y = ParseFloat.P(parts[2]);
+                    float z = ParseFloat.P(parts[3]);
+                    positions.Add(new Vector3(x, y, z));    
+                    break;
+                }
+                case "vn": {
+                    float x = ParseFloat.P(parts[1]);
+                    float y = ParseFloat.P(parts[2]);
+                    float z = ParseFloat.P(parts[3]);
+                    normals.Add(new Vector3(x, y, z));
+                    break;
+                }
+                case "vt": {
+                    float u = ParseFloat.P(parts[1]);
+                    float v = parts.Length > 2 ? ParseFloat.P(parts[2]) : 0.0f;
+                    uvs.Add(new Vector2(u, v));
+                    break;        
+                }
+                case "f": {
+                    int n = parts.Length - 1;
+                    if(n < 3) throw new Exception($"OBJ '{path}': face with fewer than 3 vertices: '{line}'");
+                
+                    var face = new (int v, int vt, int vn)[n];
+                    for(int i = 0; i < n; i++) {
+                        face[i] = ParseFaceVertex.P(parts[i+1], positions.Count, uvs.Count, normals.Count, path, line);
+                    }
+                    faceRecords.Add(face);
+                    break;
+                }
+                default:
+                    break;
+            }
+        }
+
+        if(positions.Count == 0) {
+            throw new Exception($"OBJ '{path}': no vertices found");
+        }
+
+        foreach(var face in faceRecords) {
+            bool anyMissingNormal = false;
+            for(int i = 0; i < face.Length; i++) {
+                if(face[i].vn < 0) {
+                    anyMissingNormal = true;
+                    break;
+                }
+            }
+
+            Vector3 faceNormal = Vector3.Zero;
+            if(anyMissingNormal) {
+                var p0 = positions[face[0].v];
+                var p1 = positions[face[1].v];
+                var p2 = positions[face[2].v];
+                faceNormal = Vector3.Normalize(Vector3.Cross(p1-p0, p2-p0));
+                if(float.IsNaN(faceNormal.X)) faceNormal = Vector3.UnitY;
+            }
+
+            for(int t = 1; t+1 < face.Length; t++) {
+                AppendTriangleVertex.A(face[0], faceNormal, anyMissingNormal, positions, normals, uvs, outVerts, outIndices, vertexCache, ref min, ref max);
+                AppendTriangleVertex.A(face[t], faceNormal, anyMissingNormal, positions, normals, uvs, outVerts, outIndices, vertexCache, ref min, ref max);
+                AppendTriangleVertex.A(face[t+1], faceNormal, anyMissingNormal, positions, normals, uvs, outVerts, outIndices, vertexCache, ref min, ref max);
+            }
+        }
+
+        if(outIndices.Count == 0) {
+            throw new Exception($"OBJ '{path}': no triangles produced");
+        }
+
+        return new MeshData {
+            vertices = outVerts,
+            indices = outIndices,
+            minBounds = min,
+            maxBounds = max
+        };
+    }
+
     /**
      * Load
      */
+    // Load
     public void Load(uint id, string type) {
         if(!bufferMeshes.ContainsKey(type)) {
             if(!Data().TryGetValue(type, out var src)) throw new Exception($"Unknown mesh type: {type}");
@@ -555,6 +662,25 @@ public class Mesh {
         } else {
             existing.type = type;
         }
+    }
+
+    // Load Model
+    public static string LoadModel(string path) {
+        string p = ResourcePath(path);
+        string type = Path.GetFileNameWithoutExtension(p);
+        return LoadModel(p, type);
+    }
+
+    public static string LoadModel(string path, string type) {
+        string p = ResourcePath(path);
+        if(string.IsNullOrWhiteSpace(type)) throw new ArgumentException("LoadModel: type name must not be empty", nameof(type));
+
+        string fullPath = Path.IsPathRooted(p) ? p : Path.Combine(AppContext.BaseDirectory, path);
+        if(!File.Exists(fullPath)) throw new FileNotFoundException($"LoadModel: file not found: {fullPath}", fullPath);
+
+        var data = ParseObj(fullPath);
+        RegisterData(type, data);
+        return type;
     }
 
     /**
