@@ -5,6 +5,7 @@ struct InstanceData {
     uint texId;
     uint hasTexture;
     uint hasLit;
+    uint hasAO;
     uint pad0;
     vec3 color;
     uint hasEmissive;

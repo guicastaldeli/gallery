@@ -34,6 +34,7 @@ struct InstanceData {
     uint texId;
     uint hasTexture;
     uint hasLit;
+    uint hasAO;
     vec3 color;
     uint hasEmissive;
     float emissiveIntensity;
@@ -64,6 +65,7 @@ layout(location = 8) flat out uint fragHasEmissive;
 layout(location = 9) out float fragEmissiveIntensity;
 layout(location = 10) out vec3 fragEmissiveColor;
 layout(location = 11) flat out uint fragHasFog;
+layout(location = 12) flat out uint fragHasAO;
 
 void main() {
     uint idx = Instance + uint(gl_InstanceID);
@@ -83,6 +85,7 @@ void main() {
     fragEmissiveColor = me.emissiveColor;
     fragHasFog = me.hasFog;
     fragPosWorld = worldPos.xyz;
+    fragHasAO = me.hasAO;
 
     mat3 normalMatrix = transpose(inverse(mat3(me.model)));
     fragNormal = normalize(normalMatrix * inNormal);

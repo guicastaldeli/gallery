@@ -13,7 +13,13 @@ uniform vec2 noiseScale;
 const float radius = 0.5;
 const float bias = 0.0005;
 
+uniform sampler2D gAlbedo;
+
 void main() {
+    float flags = texture(gAlbedo, fragUv).a;
+    float hasAO = mod(floor(flags + 0.5), 2.0);
+    if(hasAO < 0.5) { outOcclusion = 1.0; return; }
+    
     vec3 fragPos = texture(gPosition, fragUv).xyz;
     vec3 normal = normalize(texture(gNormal, fragUv).rgb);
     vec3 noise = normalize(texture(texNoise, fragUv * noiseScale).xyz);

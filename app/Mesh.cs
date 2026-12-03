@@ -25,20 +25,24 @@ public struct Vertex {
 /// ------------------------------
 [StructLayout(LayoutKind.Sequential)]
 public struct DataInstance {
-    public Matrix4 model; 
-    public uint texId;
+    public Matrix4 model;
+    public uint texId; 
     public uint hasTexture;
     public uint hasLit;
+    public uint hasAO;
     public uint _pad0;
+    public uint _pad1;
+    public uint _pad2;
+    public uint _pad3;
     public Vector3 color;
     public uint hasEmissive;
-    public float emissiveIntensity; 
-    public float _pad1;
-    public float _pad2;
-    public float _pad3;
+    public float emissiveIntensity;
+    public float _pad4;
+    public float _pad5;
+    public float _pad6;
     public Vector3 emissiveColor;
     public uint hasFog;
-    public const int Stride = 128;
+    public const int Stride = 144;
 }
 //
 
@@ -282,6 +286,7 @@ public class Mesh {
     private readonly Dictionary<uint, string> idToType = new();
     private readonly Dictionary<uint, uint> textureIds = new();
     private readonly Dictionary<uint, uint> hasLitIds = new();
+    private readonly Dictionary<uint, uint> hasAOIds = new();
     private readonly List<InstanceEntry> pendingInstances = new();
 
     private int lightsUbo = 0;
@@ -345,6 +350,10 @@ public class Mesh {
         transforms[id].Scale = new Vector3(x, y, z);
     }
 
+    public void SetScale(uint id, float scale) {
+        transforms[id].Scale = new Vector3(scale, scale, scale);
+    }
+
     // Set Color
     public void SetColor(uint id, float r, float g, float b) {
         transforms[id].Color = new Vector3(r, g, b);
@@ -364,6 +373,11 @@ public class Mesh {
     // Set Has Lit
     public void SetHasLit(uint id, bool lit) {
         hasLitIds[id] = lit ? 1u : 0u;
+    }
+
+    // Set Has AO
+    public void SetHasAO(uint id, bool ao) {
+        hasAOIds[id] = ao ? 1u : 0u;
     }
 
     // Get Bounds
@@ -480,11 +494,14 @@ public class Mesh {
             if(!transforms.TryGetValue(e.id, out var t)) continue;
             if(!byType.TryGetValue(e.type, out var list)) byType[e.type] = list = new List<DataInstance>();
 
+            uint utrue = 1u;
+            uint ufalse = 0u;
             list.Add(new DataInstance {
                 model = t.GetModelMatrix(),
-                texId = textureIds.TryGetValue(e.id, out var tex) ? tex : 0u,
-                hasTexture = textureIds.ContainsKey(e.id) ? 1u : 0u,
-                hasLit = hasLitIds.TryGetValue(e.id, out var lit) ? lit : 1u,
+                texId = textureIds.TryGetValue(e.id, out var tex) ? tex : ufalse,
+                hasTexture = textureIds.ContainsKey(e.id) ? utrue : ufalse,
+                hasLit = hasLitIds.TryGetValue(e.id, out var lit) ? lit : utrue,
+                hasAO = hasAOIds.TryGetValue(e.id, out var ao) ? ao : utrue,
                 color = t.Color
             });
         }
@@ -500,7 +517,7 @@ public class Mesh {
         foreach(var (type, instances) in byType) {
             var d = bufferMeshes[type];
             GL.BindVertexArray(d.vao);
-            GL.Uniform1(instanceLoc, offset);
+            GL.Uniform1(instanceLoc, (uint)offset);
 
             if(Data().TryGetValue(type, out var mdata) && cornersLoc >= 0) {
                 int[] c = mdata.corners.Length > 0 ? mdata.corners : new int[24];
@@ -532,8 +549,11 @@ public class Mesh {
         transforms.TryAdd(id, new Transform());
         idToType[id] = type;
 
-        if(!pendingInstances.Exists(e => e.id == id)) {
+        var existing = pendingInstances.Find(e => e.id == id);
+        if(existing == null) {
             pendingInstances.Add(new InstanceEntry { id = id, type = type });
+        } else {
+            existing.type = type;
         }
     }
 
@@ -597,6 +617,7 @@ public class Mesh {
             idToType.Remove(id);
             hasLitIds.Remove(id);
             textureIds.Remove(id);
+            hasAOIds.Remove(id);
         }
         pendingInstances.RemoveAll(e => set.Contains(e.id));
     }

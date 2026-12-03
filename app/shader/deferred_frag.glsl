@@ -65,11 +65,20 @@ void main() {
 
     vec3 baseColor = albedo.rgb;
 
+    float flags = albedo.a;
+    float hasAO = mod(floor(flags + 0.5), 2.0);
+    float hasLit = floor(flags / 2.0 + 0.5);
+
     mat4 invView = inverse(ubo.view);
     vec3 worldPos = (invView * vec4(posView, 1.0)).xyz;
     vec3 worldNormal = normalize(mat3(invView) * normal);
 
-    float ao = texture(ssaoTex, fragUv).r;
+    if(hasLit < 0.5) {
+        outColor = vec4(baseColor, 1.0);
+        return;
+    }
+
+    float ao = (hasAO > 0.5) ? texture(ssaoTex, fragUv).r : 1.0;
     vec3 result = baseColor * ubo.ambientColor.rgb * ubo.ambientColor.a * ao;
 
     for(int i = 0; i < ubo.dirLightCount; i++) {

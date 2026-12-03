@@ -727,6 +727,10 @@ public static class SSAO {
         GL.UniformMatrix4(GL.GetUniformLocation(Shader, "proj"), false, ref proj);
         GL.Uniform2(GL.GetUniformLocation(Shader, "noiseScale"), Window.WINDOW_WIDTH/4.0f, Window.WINDOW_HEIGHT/4.0f);
 
+        GL.ActiveTexture(TextureUnit.Texture3);
+        GL.BindTexture(TextureTarget.Texture2D, GBuffer.AlbedoTex);
+        GL.Uniform1(GL.GetUniformLocation(Shader, "gAlbedo"), 3);
+        
         GL.BindVertexArray(vao);
         GL.DrawArrays(PrimitiveType.Triangles, 0, 6);
 

@@ -2,6 +2,34 @@ namespace App;
 
 using App.Util;
 
+/// ------------------------------
+/// Skybox
+/// ------------------------------
+public static class Skybox {
+    private const uint MESH_ID = 888888;
+    private const string MESH_TYPE = "sphere";
+    private const string TEX_PATH = "";
+
+    private const float POS_X = 0.0f;
+    private const float POS_Y = 0.0f;
+    private const float POS_Z = 0.0f;
+
+    private const float SIZE = 100.0f;
+
+    /* Set */ public static void S(Mesh mesh) {
+        mesh.Load(MESH_ID, MESH_TYPE);
+        mesh.SetColor(MESH_ID, 0.3f, 0.8f, 0.5f);
+        mesh.SetScale(MESH_ID, SIZE);
+        mesh.SetHasLit(MESH_ID, false);
+        mesh.SetHasAO(MESH_ID, false);
+        mesh.SetPosition(MESH_ID, POS_X, POS_Y, POS_Z);
+        //mesh.SetTexture(MESH_ID, texId);
+    }
+}
+
+/// ------------------------------
+/// Scene
+/// ------------------------------
 public class Scene {
     private const int TERRAIN_COLS = 20;
     private const int TERRAIN_ROWS = 20;
@@ -44,13 +72,13 @@ public class Scene {
         uint id2 = 9999999;
         mesh.Load(id2, "cube");
         mesh.SetPosition(id2, 3.0f, 1.0f, -3.0f);
-        //mesh.SetColor(id2, 0.5f, 0.5f, 0.5f);
+        mesh.SetColor(id2, 0.1f, 0.1f, 0.1f);
         collisionManager.Set(id2, CollisionType.STATIC_COLLIDER);
 
         uint id3 = 99999999;
         mesh.Load(id3, "cube");
         mesh.SetPosition(id3, 4.0f, 1.0f, -4.0f);
-        //mesh.SetColor(id3, 0.5f, 0.5f, 0.5f);
+        mesh.SetColor(id3, 0.8f, 0.8f, 0.8f);
         collisionManager.Set(id3, CollisionType.STATIC_COLLIDER);
 
         for(int x = 0; x < TERRAIN_COLS; x++) {
@@ -62,7 +90,7 @@ public class Scene {
                 float px = (x - TERRAIN_COLS / v) * cx;
                 float pz = (z - TERRAIN_ROWS / v) * cz;
                 mesh.SetPosition(id, px, POS_Y, pz);
-                //mesh.SetColor(id, 0.2f, 0.2f, 0.2f);
+                mesh.SetColor(id2, 0.5f, 0.5f, 0.5f);
 
                 collisionManager.Set(id, CollisionType.STATIC_COLLIDER);
             }
@@ -82,7 +110,8 @@ public class Scene {
      */
     public void Render() {
         if(!loaded) {
-            Set();    
+            Set();
+            Skybox.S(mesh);
             AddLighting();
             
             loaded = true;

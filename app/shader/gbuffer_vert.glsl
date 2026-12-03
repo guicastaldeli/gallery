@@ -31,6 +31,7 @@ struct InstanceData {
     uint texId;
     uint hasTexture;
     uint hasLit;
+    uint hasAO;
     uint pad0;
     vec3 color;
     uint hasEmissive;
@@ -57,6 +58,7 @@ layout(location = 3) in vec3 inColor;
 layout(location = 0) out vec3 fragPosView;
 layout(location = 1) out vec3 fragNormalView;
 layout(location = 2) out vec3 fragAlbedo;
+layout(location = 3) out float fragHasAO;
 
 void main() {
     uint idx = Instance + uint(gl_InstanceID);
@@ -66,9 +68,9 @@ void main() {
     vec4 viewPos = ubo.view * worldPos;
 
     fragPosView = viewPos.xyz;
-    mat3 normalMatrix = transpose(inverse(mat3(me.model)));
-    fragNormalView = normalize(mat3(ubo.view) * normalMatrix * inNormal);
+    mat3 normalMatrix = transpose(inverse(mat3(me.model)));  fragNormalView = normalize(mat3(ubo.view) * normalMatrix * inNormal);
     fragAlbedo = me.color;
+    fragHasAO = float(me.hasAO) + float(me.hasLit) * 2.0;
 
     gl_Position = ubo.proj * viewPos;
 }
