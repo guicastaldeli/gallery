@@ -58,7 +58,7 @@ public class Scene {
           .SetColor("#ffffff")
           .SetDirection(3.0f, -5.0f, 3.0f)
           .SetIntensity(1.0f);
-        //lights.Add(LightType.POINT).SetColor("#ffffff").SetPosition(3.0f, 2.0f, -5.0f).SetIntensity(4.0f);
+        lights.Add(LightType.POINT).SetColor("#1219e0").SetPosition(3.0f, 1.0f, -5.0f).SetIntensity(3.0f);
     }
 
     /**
@@ -79,14 +79,14 @@ public class Scene {
         mesh.Load(id3, "cube");
         mesh.SetPosition(id3, 4.0f, 1.0f, -4.0f);
         mesh.SetColor(id3, 0.8f, 0.8f, 0.8f);
+        uint texId1 = mesh.GetTextureLoader().Load(id3, "joe.jpg");  mesh.SetTexture(id3, texId1);
         collisionManager.Set(id3, CollisionType.STATIC_COLLIDER);
 
-        uint id4 = 1298;
+        uint id4 = 13131;
         mesh.LoadModel(id4, "dino.obj");
-        mesh.SetPosition(id4, 4.0f, 2.0f, -4.0f);
-
-        uint texId = mesh.GetTextureLoader().Load(id4, "joe.jpg");
-        mesh.SetTexture(id4, texId);
+        mesh.SetPosition(id4, 3.0f, 1.0f, -5.0f);
+        uint texId2 = mesh.GetTextureLoader().Load(id4, "rd.png");  mesh.SetTexture(id4, texId2);
+        collisionManager.Set(id4, CollisionType.STATIC_COLLIDER);
         
         for(int x = 0; x < TERRAIN_COLS; x++) {
             for(int z = 0; z < TERRAIN_ROWS; z++) {

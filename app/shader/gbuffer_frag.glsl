@@ -21,5 +21,5 @@ void main() {
     }
     outPosition = fragPosView;
     outNormal = normalize(fragNormalView);
-    outAlbedo = vec4(fragAlbedo, fragHasAO);
+    outAlbedo = vec4(color, fragHasAO);
 }

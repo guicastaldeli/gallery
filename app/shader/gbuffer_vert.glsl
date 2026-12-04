@@ -60,6 +60,9 @@ layout(location = 0) out vec3 fragPosView;
 layout(location = 1) out vec3 fragNormalView;
 layout(location = 2) out vec3 fragAlbedo;
 layout(location = 3) out float fragHasAO;
+layout(location = 4) out vec2 fragUv;
+layout(location = 5) flat out uvec2 fragTexHandle;
+layout(location = 6) flat out uint fragHasTexture;
 
 void main() {
     uint idx = Instance + uint(gl_InstanceID);
@@ -72,6 +75,9 @@ void main() {
     mat3 normalMatrix = transpose(inverse(mat3(me.model)));  fragNormalView = normalize(mat3(ubo.view) * normalMatrix * inNormal);
     fragAlbedo = me.color;
     fragHasAO = float(me.hasAO) + float(me.hasLit) * 2.0;
+    fragUv = inUv;
+    fragTexHandle = me.texHandle;
+    fragHasTexture = me.hasTexture;
 
     gl_Position = ubo.proj * viewPos;
 }

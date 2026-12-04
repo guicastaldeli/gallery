@@ -645,6 +645,18 @@ public class Mesh {
             throw new Exception($"OBJ '{path}': no triangles produced");
         }
 
+        float cx = (min.X + max.X) * 0.5f;
+        float cz = (min.Z + max.Z) * 0.5f;
+        float sy = min.Y - (-0.5f);
+        for(int i = 0; i < outVerts.Count; i += Vertex.VertexStride) {
+            outVerts[i+0] -= cx;
+            outVerts[i+1] -= sy;
+            outVerts[i+2] -= cz;
+        }
+        min.X -= cx; max.X -= cx;
+        min.Y -= sy; max.Y -= sy;
+        min.Z -= cz; max.Z -= cz;
+
         return new MeshData {
             vertices = outVerts,
             indices = outIndices,
@@ -739,6 +751,7 @@ public class Mesh {
         textureIds.Clear();
         hasLitIds.Clear();
         pendingInstances.Clear();
+        textureLoader.Cleanup();
     }
 
     // Clear Instances

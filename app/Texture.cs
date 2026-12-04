@@ -20,14 +20,16 @@ public sealed class TextureLoader {
     private readonly Dictionary<uint, uint> toTexId = new();
     private readonly Dictionary<uint, Texture> textures = new();
     private readonly Dictionary<string, uint> pathToTexId = new();
-    private uint nextMeshId = 1;
     public ulong Getbhandle(uint texId) => textures.TryGetValue(texId, out var t) ? t.bhandle : 0;
 
     /**
      * Load
      */
     public uint Load(uint meshId, string path) {
-        if(toTexId.TryGetValue(meshId, out var cached)) return cached;
+        if(pathToTexId.TryGetValue(path, out var existing)) {
+            toTexId[meshId] = existing;
+            return existing;
+        }
 
         string fullPath = Path.IsPathRooted(path) ? path : Path.Combine(AppContext.BaseDirectory, TEX_PATH, path);
         if(!File.Exists(fullPath)) throw new FileNotFoundException($"TextureLoader: {fullPath}", fullPath);
@@ -52,6 +54,7 @@ public sealed class TextureLoader {
         uint texId = (uint)textures.Count;
         textures[texId] = new Texture { handle = handle, bhandle = handle64 };
         toTexId[meshId] = texId;
+        pathToTexId[path] = texId;
         return texId;
     } 
 
