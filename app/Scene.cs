@@ -84,6 +84,9 @@ public class Scene {
         uint id4 = 1298;
         mesh.LoadModel(id4, "dino.obj");
         mesh.SetPosition(id4, 4.0f, 2.0f, -4.0f);
+
+        uint texId = mesh.GetTextureLoader().Load(id4, "joe.jpg");
+        mesh.SetTexture(id4, texId);
         
         for(int x = 0; x < TERRAIN_COLS; x++) {
             for(int z = 0; z < TERRAIN_ROWS; z++) {

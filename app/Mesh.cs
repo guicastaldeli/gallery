@@ -26,14 +26,13 @@ public struct Vertex {
 [StructLayout(LayoutKind.Sequential)]
 public struct DataInstance {
     public Matrix4 model;
-    public uint texId; 
+    public ulong texHandle;
     public uint hasTexture;
     public uint hasLit;
     public uint hasAO;
     public uint _pad0;
     public uint _pad1;
     public uint _pad2;
-    public uint _pad3;
     public Vector3 color;
     public uint hasEmissive;
     public float emissiveIntensity;
@@ -286,10 +285,13 @@ public class Mesh {
     private readonly Dictionary<string, BufferData> bufferMeshes = new();
     private readonly Dictionary<uint, Transform> transforms = new();
     private readonly Dictionary<uint, string> idToType = new();
-    private readonly Dictionary<uint, uint> textureIds = new();
     private readonly Dictionary<uint, uint> hasLitIds = new();
     private readonly Dictionary<uint, uint> hasAOIds = new();
     private readonly List<InstanceEntry> pendingInstances = new();
+    private readonly Dictionary<uint, uint> textureIds = new();
+    private ulong TexHandle(uint e) { ulong texHandle = 0; 
+                                if(textureIds.TryGetValue(e, out var texId)) texHandle = textureLoader.Getbhandle(texId); 
+                                return texHandle; }
 
     private int lightsUbo = 0;
     private readonly byte[] lightsBuffer = new byte[LightsUBO.SIZE];
@@ -303,13 +305,16 @@ public class Mesh {
 
     private readonly Shader shader;
     private readonly Camera camera;
+    private readonly TextureLoader textureLoader;
 
     public uint GetDrawCalls() => drawCalls;
 
     public Mesh(Shader shader, Camera camera) {
         this.shader = shader;
         this.camera = camera;
+        this.textureLoader = new TextureLoader();
         this.lightingManager = new LightingManager();
+        Console.WriteLine($"sizeof(DataInstance) = {Marshal.SizeOf<DataInstance>()}, Stride = {DataInstance.Stride}");
     }
 
     // Get Camera
@@ -359,6 +364,12 @@ public class Mesh {
     // Set Color
     public void SetColor(uint id, float r, float g, float b) {
         transforms[id].Color = new Vector3(r, g, b);
+    }
+
+    // Get Texture Loader
+    public TextureLoader GetTextureLoader() {
+        TextureLoader v = textureLoader;
+        return v;
     }
 
     // Get Texture
@@ -498,10 +509,13 @@ public class Mesh {
 
             uint utrue = 1u;
             uint ufalse = 0u;
+
+            ulong handle = TexHandle(e.id);
+
             list.Add(new DataInstance {
                 model = t.GetModelMatrix(),
-                texId = textureIds.TryGetValue(e.id, out var tex) ? tex : ufalse,
-                hasTexture = textureIds.ContainsKey(e.id) ? utrue : ufalse,
+                texHandle = handle,
+                hasTexture = handle != 0 ? utrue : ufalse,
                 hasLit = hasLitIds.TryGetValue(e.id, out var lit) ? lit : utrue,
                 hasAO = hasAOIds.TryGetValue(e.id, out var ao) ? ao : utrue,
                 color = t.Color

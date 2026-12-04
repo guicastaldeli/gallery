@@ -1,4 +1,5 @@
 #version 430 core
+#extension GL_ARB_bindless_texture : require
 
 struct LightData {
     vec4 position;
@@ -29,21 +30,25 @@ layout(std140, binding = 0) uniform UniformBuffer {
     vec2 padding2;
 } ubo;
 
-struct InstanceData {
+struct DataInstance {
     mat4 model;
-    uint texId;
+    uvec2 texHandle;
     uint hasTexture;
     uint hasLit;
     uint hasAO;
+    uint pad0;
     vec3 color;
     uint hasEmissive;
     float emissiveIntensity;
+    float pad1;
+    float pad2;
+    float pad3;
     vec3 emissiveColor;
     uint hasFog;
 };
 
 layout(std430, binding = 0) buffer InstanceBuffer {
-    InstanceData instances[];
+    DataInstance instances[];
 };
 
 uniform uint Instance;
@@ -55,7 +60,7 @@ layout(location = 3) in vec3 inColor;
 
 layout(location = 0) out vec3 fragColor;
 layout(location = 1) out vec2 fragUv;
-layout(location = 2) flat out uint fragTexIndex;
+layout(location = 2) flat out uvec2 fragTexHandle;
 layout(location = 3) flat out uint fragHasTexture;
 layout(location = 4) out vec3 fragPosWorld;
 layout(location = 5) out vec3 fragNormal;
@@ -69,14 +74,14 @@ layout(location = 12) flat out uint fragHasAO;
 
 void main() {
     uint idx = Instance + uint(gl_InstanceID);
-    InstanceData me = instances[idx];
+    DataInstance me = instances[idx];
 
     vec4 worldPos = me.model * vec4(inPosition, 1.0);
     gl_Position = ubo.proj * ubo.view * worldPos;
 
     fragColor = inColor;
     fragUv = inUv;
-    fragTexIndex = me.texId;
+    fragTexHandle = me.texHandle;
     fragHasTexture = me.hasTexture;
     fragHasLit = me.hasLit;
     fragInstanceColor = me.color;

@@ -1,4 +1,5 @@
 #version 430 core
+#extension GL_ARB_bindless_texture : require
 
 struct LightData {
     vec4 position;
@@ -26,9 +27,9 @@ layout(std140, binding = 0) uniform UniformBuffer {
     vec2 padding2;
 } ubo;
 
-struct InstanceData {
+struct DataInstance {
     mat4 model;
-    uint texId;
+    uvec2 texHandle;
     uint hasTexture;
     uint hasLit;
     uint hasAO;
@@ -44,7 +45,7 @@ struct InstanceData {
 };
 
 layout(std430, binding = 0) buffer InstanceBuffer {
-    InstanceData instances[];
+    DataInstance instances[];
 };
 
 uniform uint Instance;
@@ -62,7 +63,7 @@ layout(location = 3) out float fragHasAO;
 
 void main() {
     uint idx = Instance + uint(gl_InstanceID);
-    InstanceData me = instances[idx];
+    DataInstance me = instances[idx];
 
     vec4 worldPos = me.model * vec4(inPosition, 1.0);
     vec4 viewPos = ubo.view * worldPos;

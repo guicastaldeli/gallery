@@ -1,8 +1,8 @@
 #version 430 core
 
-struct InstanceData {
+struct DataInstance {
     mat4 model;
-    uint texId;
+    uvec2 texHandle;
     uint hasTexture;
     uint hasLit;
     uint hasAO;
@@ -18,7 +18,7 @@ struct InstanceData {
 };
 
 layout(std430, binding = 0) buffer InstanceBuffer {
-    InstanceData instances[];
+    DataInstance instances[];
 };
 
 uniform mat4 lightSpaceMatrix;
@@ -28,7 +28,7 @@ layout(location = 0) in vec3 inPosition;
 
 void main() {
     uint idx = Instance + uint(gl_InstanceID);
-    InstanceData me = instances[idx];
+    DataInstance me = instances[idx];
     
     vec4 worldPos = me.model * vec4(inPosition, 1.0);
     gl_Position = lightSpaceMatrix * worldPos;

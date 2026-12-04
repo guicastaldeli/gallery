@@ -1,4 +1,5 @@
 #version 430 core
+#extension GL_ARB_bindless_texture : require
 
 struct LightData {
     vec4 position;
@@ -29,12 +30,11 @@ layout(std140, binding = 0) uniform UniformBuffer {
     vec2 padding2;
 } ubo;
 
-uniform sampler2D tex[16];
 uniform sampler2DShadow shadowMap;
 
 layout(location = 0) in vec3 fragColor;
 layout(location = 1) in vec2 fragUv;
-layout(location = 2) flat in uint fragTexIndex;
+layout(location = 2) flat in uvec2 fragTexHandle;
 layout(location = 3) flat in uint fragHasTexture;
 layout(location = 4) in vec3 fragPosWorld;
 layout(location = 5) in vec3 fragNormal;
@@ -150,9 +150,9 @@ float calcShadow(vec4 fragPosLightSpace) {
 void main() {
     vec4 baseColor;
     vec3 finalRgb;
-
     if(fragHasTexture != 0u) {
-        baseColor = texture(tex[fragTexIndex], fragUv) * vec4(fragInstanceColor, 1.0);
+        sampler2D texSampler = sampler2D(fragTexHandle);
+        baseColor = texture(texSampler, fragUv) * vec4(fragInstanceColor, 1.0);
     } else {
         baseColor = vec4(fragColor * fragInstanceColor, 1.0);
     }
