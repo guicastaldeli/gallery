@@ -9,7 +9,7 @@ public static class ParseFaceVertex {
             throw new Exception($"OBJ '{path}': invalid index '{s}' in '{line}'");
         }
 
-        if(idx < 0) return idx - 1;
+        if(idx > 0) return idx - 1;
         if(idx < 0) return count+idx;
         throw new Exception($"OBJ '{path}': index 0 is invalid in '{line}'");
     }

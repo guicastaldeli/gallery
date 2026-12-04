@@ -278,14 +278,9 @@ public class Mesh {
         }))();
         return m;
     }
-
-    private static void RegisterData(string type, MeshData data) {
-        if(_data.ContainsKey(type)) throw new Exception($"Mesh.RegisterData: type '{type}' already registered");
-        _data[type] = data;
-    }
     /* */
 
-    private static string F_RESOURCE_PATH = "app/resouce/";
+    private static string F_RESOURCE_PATH = "resource/";
     public static string ResourcePath(string path) => Path.Combine(F_RESOURCE_PATH, path);
 
     private readonly Dictionary<string, BufferData> bufferMeshes = new();
@@ -665,22 +660,19 @@ public class Mesh {
     }
 
     // Load Model
-    public static string LoadModel(string path) {
-        string p = ResourcePath(path);
-        string type = Path.GetFileNameWithoutExtension(p);
-        return LoadModel(p, type);
-    }
+    public string LoadModel(uint id, string path) {
+        string key = id.ToString();
 
-    public static string LoadModel(string path, string type) {
-        string p = ResourcePath(path);
-        if(string.IsNullOrWhiteSpace(type)) throw new ArgumentException("LoadModel: type name must not be empty", nameof(type));
+        if(!_data.ContainsKey(key)) {
+            string p = ResourcePath(path);
+            string fullPath = Path.IsPathRooted(p) ? p : Path.Combine(AppContext.BaseDirectory, p);
+            if(!File.Exists(fullPath)) throw new FileNotFoundException($"LoadModel: file not found: {fullPath}", fullPath);
 
-        string fullPath = Path.IsPathRooted(p) ? p : Path.Combine(AppContext.BaseDirectory, path);
-        if(!File.Exists(fullPath)) throw new FileNotFoundException($"LoadModel: file not found: {fullPath}", fullPath);
+            _data[key] = ParseObj(fullPath);
+        }
 
-        var data = ParseObj(fullPath);
-        RegisterData(type, data);
-        return type;
+        Load(id, key);
+        return key;
     }
 
     /**

@@ -81,6 +81,10 @@ public class Scene {
         mesh.SetColor(id3, 0.8f, 0.8f, 0.8f);
         collisionManager.Set(id3, CollisionType.STATIC_COLLIDER);
 
+        uint id4 = 1298;
+        mesh.LoadModel(id4, "dino.obj");
+        mesh.SetPosition(id4, 4.0f, 2.0f, -4.0f);
+        
         for(int x = 0; x < TERRAIN_COLS; x++) {
             for(int z = 0; z < TERRAIN_ROWS; z++) {
                 uint id = Id.Next();
