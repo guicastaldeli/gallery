@@ -1,0 +1,138 @@
+namespace App;
+
+using App.Util;
+using OpenTK.Mathematics;
+
+/// ------------------------------
+/// Side Config
+/// ------------------------------
+public sealed class SideConfig {
+    public string? Front    { get; init; }
+    public string? Back     { get; init; }
+    public string? Left     { get; init; }
+    public string? Right    { get; init; }
+    public string? Top      { get; init; }
+    public string? Bottom   { get; init; }
+}
+
+public sealed class SideConfigBuilder {
+    public string? Front    { get; set; }
+    public string? Back     { get; set; }
+    public string? Left     { get; set; }
+    public string? Right    { get; set; }
+    public string? Top      { get; set; }
+    public string? Bottom   { get; set; }
+    
+    public SideConfig Build() => new() {
+        Front = Front,
+        Back = Back,
+        Left = Left,
+        Right = Right,
+        Top = Top,
+        Bottom = Bottom
+    };
+}
+//
+
+/// ------------------------------
+/// StructureBuilder
+/// ------------------------------
+public class StructureBuilder {
+    public const char cell = '#';
+
+    private Mesh? mesh;
+    private uint nextId = Id.Next();
+
+    public StructureBuilder(Mesh mesh) {
+        this.mesh = mesh;
+    }
+
+    // AxisStepSize
+    private static float AxisStepSize(Vector3 axis, Vector3 size) {
+        return Math.Abs(axis.X) * size.X +
+                Math.Abs(axis.Y) * size.Y +
+                Math.Abs(axis.Z) * size.Z;
+    }
+
+    // Process Side
+    private void ProcessSize(
+        string? pattern,
+        ref uint nextId,
+        string meshType,
+        List<uint> outIds,
+        Vector3 origin,
+        Vector3 rowAxis,
+        Vector3 colAxis,
+        Vector3 faceOffset,
+        Vector3 meshSize
+    ) {
+        if(mesh == null) throw new Exception("mesh null");
+        if(string.IsNullOrEmpty(pattern)) throw new Exception("pattern empty");
+
+        var lines = pattern.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+        
+        int last = lines.Length - 1;
+        while(last >= 0 && lines[last].Trim().Length == 0) last--;
+        if(last < 0) return;
+        lines = lines[..(last+1)];
+
+        int rows = lines.Length;
+        int cols = 0;
+        for(int r = 0; r < rows; r++) if(lines[r].Length > cols) cols = lines[r].Length;
+        if(cols == 0) return;
+
+        float sr = AxisStepSize(rowAxis, meshSize);
+        float sc = AxisStepSize(colAxis, meshSize);
+        if(sr <= 0.0f || sc <= 0.0f) return;
+
+        Vector3 planeCenter = origin + faceOffset;
+        for(int r = 0; r < rows; r++) {
+            string row = lines[r];
+            for(int c = 0; c < row.Length; c++) {
+                if(row[c] != cell) continue;
+
+                float f = 0.5f;
+                float rr = r - (rows-1) * f;
+                float cc = c - (cols-1) * f;
+                Vector3 worldPos = planeCenter +
+                                    rowAxis * (rr * sr) +
+                                    colAxis * (cc * sc);
+                
+                uint cellId = nextId;
+                mesh.Load(cellId, meshType);
+                mesh.SetPosition(cellId, worldPos.X, worldPos.Y, worldPos.Z);
+                outIds.Add(cellId);
+            }
+        }
+    }
+
+    /**
+     * Build
+     */
+    public List<uint> Build(uint id, string meshType, SideConfig sides, Vector3? origin = null) {
+        if(mesh == null) throw new InvalidOperationException("mesh null");
+        if(sides == null) throw new ArgumentNullException(nameof(sides));
+        if(string.IsNullOrWhiteSpace(meshType)) throw new ArgumentException("meshType must not be empty", nameof(meshType));
+
+        uint start = id == 0 ? nextId : id;
+
+        var bounds = mesh.GetBounds(meshType);
+        Vector3 size = bounds.size;
+        if(size.X <= 0.0f || size.Y <= 0.0f || size.Z <= 0.0f) throw new InvalidOperationException($"StructureGenerator: mesh '{meshType}' has non-positive bounds size {size}");
+
+        Vector3 O = origin ?? Vector3.Zero;
+        uint next = start;
+        var ids = new List<uint>();
+
+        float f = 0.5f;
+        /* Front */  ProcessSize(sides.Front, ref next, meshType, ids, O, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ * (size.Z * f), size);
+        /* Back */   ProcessSize(sides.Back, ref next, meshType, ids, O, -Vector3.UnitX, Vector3.UnitY, -Vector3.UnitZ * (size.Z * f), size);
+        /* Left */   ProcessSize(sides.Left, ref next, meshType, ids, O, Vector3.UnitZ, Vector3.UnitY, -Vector3.UnitX * (size.X * f), size);
+        /* Right */  ProcessSize(sides.Right, ref next, meshType, ids, O, -Vector3.UnitZ, Vector3.UnitY, Vector3.UnitX * (size.X * f), size);
+        /* Top */    ProcessSize(sides.Top, ref next, meshType, ids, O , Vector3.UnitX, Vector3.UnitZ, Vector3.UnitY * (size.Y * f), size);
+        /* Bottom */ ProcessSize(sides.Bottom, ref next, meshType, ids, O, Vector3.UnitX, -Vector3.UnitZ, -Vector3.UnitY * (size.Y * f), size);
+
+        if(id == 0) nextId = next;
+        return ids;
+    }
+}

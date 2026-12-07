@@ -42,12 +42,14 @@ public class Scene {
 
     private readonly Mesh mesh;
     private readonly CollisionManager collisionManager;
+    private readonly StructureBuilder structureBuilder;
     
     private bool loaded = false;
 
     public Scene(Mesh mesh, CollisionManager collisionManager) {
         this.mesh = mesh;
         this.collisionManager = collisionManager;
+        this.structureBuilder = new StructureBuilder(mesh);
     }
 
     // Add Lighting
