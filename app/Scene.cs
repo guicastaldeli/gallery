@@ -1,6 +1,7 @@
 namespace App;
 
 using App.Util;
+using OpenTK.Mathematics;
 
 /// ------------------------------
 /// Skybox
@@ -71,6 +72,22 @@ public class Scene {
         float cx = bounds.size.X;
         float cz = bounds.size.Z;
 
+        uint sid = 7777;
+        var s = structureBuilder.Build(sid, "cube", 
+            sides: new SideConfig {
+                Front = """
+                        #######
+                        #     #
+                        #     #
+                        #     #
+                        #     #
+                        #######
+                        """,
+            }, 
+            origin: new Vector3(0.0f, 3.5f, 0.0f)
+        );
+        foreach(var id in s)collisionManager.Set(id, CollisionType.STATIC_COLLIDER);
+
         uint id2 = 9999999;
         mesh.Load(id2, "cube");
         mesh.SetPosition(id2, 3.0f, 1.0f, -3.0f);
@@ -99,7 +116,7 @@ public class Scene {
                 float px = (x - TERRAIN_COLS / v) * cx;
                 float pz = (z - TERRAIN_ROWS / v) * cz;
                 mesh.SetPosition(id, px, POS_Y, pz);
-                mesh.SetColor(id2, 0.5f, 0.5f, 0.5f);
+                mesh.SetColor(id, 0.5f, 0.5f, 0.5f);
 
                 collisionManager.Set(id, CollisionType.STATIC_COLLIDER);
             }

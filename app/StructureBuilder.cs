@@ -40,8 +40,8 @@ public sealed class SideConfigBuilder {
 public class StructureBuilder {
     public const char cell = '#';
 
-    private Mesh? mesh;
-    private uint nextId = Id.Next();
+    private Mesh mesh;
+    private uint nextId = 1;
 
     public StructureBuilder(Mesh mesh) {
         this.mesh = mesh;
@@ -67,7 +67,7 @@ public class StructureBuilder {
         Vector3 meshSize
     ) {
         if(mesh == null) throw new Exception("mesh null");
-        if(string.IsNullOrEmpty(pattern)) throw new Exception("pattern empty");
+        if(string.IsNullOrEmpty(pattern)) return;
 
         var lines = pattern.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
         
@@ -95,15 +95,28 @@ public class StructureBuilder {
                 float rr = r - (rows-1) * f;
                 float cc = c - (cols-1) * f;
                 Vector3 worldPos = planeCenter +
-                                    rowAxis * (rr * sr) +
-                                    colAxis * (cc * sc);
+                                    rowAxis * (cc * sr) +
+                                    colAxis * (-rr * sc);
                 
-                uint cellId = nextId;
+                uint cellId = nextId++;
                 mesh.Load(cellId, meshType);
                 mesh.SetPosition(cellId, worldPos.X, worldPos.Y, worldPos.Z);
                 outIds.Add(cellId);
             }
         }
+    }
+
+    // Count Cells
+    private int CountCells(SideConfig s) {
+        int n = 0;
+        foreach(var p in new[] { s.Front, s.Back, s.Left, s.Right, s.Top, s.Bottom }) {
+            if(p != null) {
+                foreach(char ch in p) {
+                    if(ch == cell) n++;
+                }
+            }
+        }
+        return n;
     }
 
     /**
@@ -114,7 +127,7 @@ public class StructureBuilder {
         if(sides == null) throw new ArgumentNullException(nameof(sides));
         if(string.IsNullOrWhiteSpace(meshType)) throw new ArgumentException("meshType must not be empty", nameof(meshType));
 
-        uint start = id == 0 ? nextId : id;
+        uint start = id == 0 ? Id.NextBlock(CountCells(sides)) : id;
 
         var bounds = mesh.GetBounds(meshType);
         Vector3 size = bounds.size;
@@ -132,7 +145,7 @@ public class StructureBuilder {
         /* Top */    ProcessSize(sides.Top, ref next, meshType, ids, O , Vector3.UnitX, Vector3.UnitZ, Vector3.UnitY * (size.Y * f), size);
         /* Bottom */ ProcessSize(sides.Bottom, ref next, meshType, ids, O, Vector3.UnitX, -Vector3.UnitZ, -Vector3.UnitY * (size.Y * f), size);
 
-        if(id == 0) nextId = next;
+        if(next > nextId) nextId = next;
         return ids;
     }
 }
