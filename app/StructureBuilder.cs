@@ -13,24 +13,7 @@ public sealed class SideConfig {
     public string? Right    { get; init; }
     public string? Top      { get; init; }
     public string? Bottom   { get; init; }
-}
-
-public sealed class SideConfigBuilder {
-    public string? Front    { get; set; }
-    public string? Back     { get; set; }
-    public string? Left     { get; set; }
-    public string? Right    { get; set; }
-    public string? Top      { get; set; }
-    public string? Bottom   { get; set; }
-    
-    public SideConfig Build() => new() {
-        Front = Front,
-        Back = Back,
-        Left = Left,
-        Right = Right,
-        Top = Top,
-        Bottom = Bottom
-    };
+    public string? Middle   { get; init; }
 }
 //
 
@@ -38,7 +21,8 @@ public sealed class SideConfigBuilder {
 /// StructureBuilder
 /// ------------------------------
 public class StructureBuilder {
-    public const char cell = '#';
+    public const char cell1 = '#';
+    public const char cell2 = '@';
 
     private Mesh mesh;
     private uint nextId = 1;
@@ -54,6 +38,35 @@ public class StructureBuilder {
                 Math.Abs(axis.Z) * size.Z;
     }
 
+    // Count Cells
+    private int CountCells(SideConfig s) {
+        int n = 0;
+        foreach(var p in new[] { s.Front, s.Back, s.Left, s.Right, s.Top, s.Bottom }) {
+            if(p != null) {
+                foreach(char ch in p) {
+                    if(ch == cell1) n++;
+                    if(ch == cell2) n++;
+                }
+            }
+        }
+        if(s.Middle != null) {
+            int mcount = 0;
+            foreach(char ch in s.Middle) if(ch == cell1 || ch == cell2) mcount++;
+            int depth = 1;
+            n += mcount * depth;
+        }
+        return n;
+    }
+
+    // Replace
+    private static string[] Replace(string p) {
+        string[] val = p.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+        return val;
+    }
+
+    /**
+     * Process
+     */
     // Process Side
     private void ProcessSize(
         string? pattern,
@@ -69,8 +82,7 @@ public class StructureBuilder {
         if(mesh == null) throw new Exception("mesh null");
         if(string.IsNullOrEmpty(pattern)) return;
 
-        var lines = pattern.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
-        
+        string[] lines = Replace(pattern);
         int last = lines.Length - 1;
         while(last >= 0 && lines[last].Trim().Length == 0) last--;
         if(last < 0) return;
@@ -89,7 +101,7 @@ public class StructureBuilder {
         for(int r = 0; r < rows; r++) {
             string row = lines[r];
             for(int c = 0; c < row.Length; c++) {
-                if(row[c] != cell) continue;
+                if(row[c] != cell1 && row[c] != cell2) continue;
 
                 float f = 0.5f;
                 float rr = r - (rows-1) * f;
@@ -104,19 +116,6 @@ public class StructureBuilder {
                 outIds.Add(cellId);
             }
         }
-    }
-
-    // Count Cells
-    private int CountCells(SideConfig s) {
-        int n = 0;
-        foreach(var p in new[] { s.Front, s.Back, s.Left, s.Right, s.Top, s.Bottom }) {
-            if(p != null) {
-                foreach(char ch in p) {
-                    if(ch == cell) n++;
-                }
-            }
-        }
-        return n;
     }
 
     /**
@@ -138,12 +137,12 @@ public class StructureBuilder {
         var ids = new List<uint>();
 
         float f = 0.5f;
-        /* Front */  ProcessSize(sides.Front, ref next, meshType, ids, O, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ * (size.Z * f), size);
-        /* Back */   ProcessSize(sides.Back, ref next, meshType, ids, O, -Vector3.UnitX, Vector3.UnitY, -Vector3.UnitZ * (size.Z * f), size);
-        /* Left */   ProcessSize(sides.Left, ref next, meshType, ids, O, Vector3.UnitZ, Vector3.UnitY, -Vector3.UnitX * (size.X * f), size);
-        /* Right */  ProcessSize(sides.Right, ref next, meshType, ids, O, -Vector3.UnitZ, Vector3.UnitY, Vector3.UnitX * (size.X * f), size);
-        /* Top */    ProcessSize(sides.Top, ref next, meshType, ids, O , Vector3.UnitX, Vector3.UnitZ, Vector3.UnitY * (size.Y * f), size);
-        /* Bottom */ ProcessSize(sides.Bottom, ref next, meshType, ids, O, Vector3.UnitX, -Vector3.UnitZ, -Vector3.UnitY * (size.Y * f), size);
+        /* Front */     ProcessSize(sides.Front, ref next, meshType, ids, O, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ * (size.Z * f), size);
+        /* Back */      ProcessSize(sides.Back, ref next, meshType, ids, O, -Vector3.UnitX, Vector3.UnitY, -Vector3.UnitZ * (size.Z * f), size);
+        /* Left */      ProcessSize(sides.Left, ref next, meshType, ids, O, Vector3.UnitZ, Vector3.UnitY, -Vector3.UnitX * (size.X * f), size);
+        /* Right */     ProcessSize(sides.Right, ref next, meshType, ids, O, -Vector3.UnitZ, Vector3.UnitY, Vector3.UnitX * (size.X * f), size);
+        /* Top */       ProcessSize(sides.Top, ref next, meshType, ids, O , Vector3.UnitX, Vector3.UnitZ, Vector3.UnitY * (size.Y * f), size);
+        /* Bottom */    ProcessSize(sides.Bottom, ref next, meshType, ids, O, Vector3.UnitX, -Vector3.UnitZ, -Vector3.UnitY * (size.Y * f), size);
 
         if(next > nextId) nextId = next;
         return ids;

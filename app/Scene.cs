@@ -75,16 +75,40 @@ public class Scene {
         uint sid = 7777;
         var s = structureBuilder.Build(sid, "cube", 
             sides: new SideConfig {
-                Front = """
-                        #######
-                        #     #
-                        #     #
-                        #     #
-                        #     #
-                        #######
-                        """,
+                Front =     """
+                            #######
+                            #     #
+                            #     #
+                            #     #
+                            #     #
+                            #######
+                            """,
+                Left = """
+                            #######
+                            #     #
+                            #     #
+                            #     #
+                            #     #
+                            #######
+                            """,
+                Right = """
+                            #######
+                            #     #
+                            #     #
+                            #     #
+                            #     #
+                            #######
+                            """,
+                Back = """
+                            #######
+                            #     #
+                            #     #
+                            #     #
+                            #     #
+                            #######
+                            """,
             }, 
-            origin: new Vector3(0.0f, 3.5f, 0.0f)
+            origin: new Vector3(0.0f, 4.0f, 0.0f)
         );
         foreach(var id in s)collisionManager.Set(id, CollisionType.STATIC_COLLIDER);
 
