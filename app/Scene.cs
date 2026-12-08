@@ -59,9 +59,65 @@ public class Scene {
         lights.Add(LightType.AMBIENT).SetColor("#212121").SetIntensity(0.5f);
         lights.Add(LightType.DIRECTIONAL)
           .SetColor("#ffffff")
-          .SetDirection(3.0f, -5.0f, 3.0f)
+          .SetDirection(-3.0f, -5.0f, -3.0f)
           .SetIntensity(1.0f);
         lights.Add(LightType.POINT).SetColor("#1219e0").SetPosition(3.0f, 1.0f, -5.0f).SetIntensity(3.0f);
+    }
+
+    // Build Chamber
+    private void BuildChamber() {
+        uint sid = 7777;
+        var s = structureBuilder.Build(sid, "cube", 
+            sides: new SideConfig {
+                Front =     """
+                            #####
+                            #   #
+                            #   #
+                            #   #
+                            #####
+                            """,
+                Back =      """
+                            #####
+                            #   #
+                            #   #
+                            #   #
+                            #####
+                            """,
+                Left =      """
+                            ###
+                               
+                               
+                               
+                            ###
+                            """,
+                Right =     """
+                            ###
+                               
+                               
+                               
+                            ###
+                            """,
+                Top =       """
+                            ###
+                            ###
+                            ###
+                            ###
+                            ###
+                            """,
+                Bottom =    """
+                            ###
+                            ###
+                            ###
+                            ###
+                            ###
+                            """,
+                Middle =    """
+                            #
+                            """,
+            }, 
+            origin: new Vector3(-5.0f, 3.0f, -5.0f)
+        );
+        foreach(var id in s) collisionManager.Set(id, CollisionType.STATIC_COLLIDER);
     }
 
     /**
@@ -71,46 +127,6 @@ public class Scene {
         var bounds = mesh.GetBounds(MESH_TYPE);
         float cx = bounds.size.X;
         float cz = bounds.size.Z;
-
-        uint sid = 7777;
-        var s = structureBuilder.Build(sid, "cube", 
-            sides: new SideConfig {
-                Front =     """
-                            #######
-                            #     #
-                            #     #
-                            #     #
-                            #     #
-                            #######
-                            """,
-                Left = """
-                            #######
-                            #     #
-                            #     #
-                            #     #
-                            #     #
-                            #######
-                            """,
-                Right = """
-                            #######
-                            #     #
-                            #     #
-                            #     #
-                            #     #
-                            #######
-                            """,
-                Back = """
-                            #######
-                            #     #
-                            #     #
-                            #     #
-                            #     #
-                            #######
-                            """,
-            }, 
-            origin: new Vector3(0.0f, 4.0f, 0.0f)
-        );
-        foreach(var id in s)collisionManager.Set(id, CollisionType.STATIC_COLLIDER);
 
         uint id2 = 9999999;
         mesh.Load(id2, "cube");
@@ -131,6 +147,8 @@ public class Scene {
         uint texId2 = mesh.GetTextureLoader().Load(id4, "rd.png");  mesh.SetTexture(id4, texId2);
         collisionManager.Set(id4, CollisionType.STATIC_COLLIDER);
         
+        BuildChamber();
+
         for(int x = 0; x < TERRAIN_COLS; x++) {
             for(int z = 0; z < TERRAIN_ROWS; z++) {
                 uint id = Id.Next();

@@ -31,6 +31,31 @@ public class StructureBuilder {
         this.mesh = mesh;
     }
 
+    // Replace
+    private static string[] Replace(string p) {
+        string[] val = p.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+        return val;
+    }
+
+    // PatternCols
+    private static int PatternCols(string? p) {
+        if(string.IsNullOrEmpty(p)) return 0;
+        int max = 0;
+        foreach(var l in Replace(p)) {
+            if(l.Length > max) max = l.Length;
+        }
+        return max;
+    }
+
+    // Pattern Rows
+    private static int PatternRows(string? p) {
+        if(string.IsNullOrEmpty(p)) return 0;
+        var l = Replace(p);
+        int last = l.Length - 1;
+        while(last >= 0 && l[last].Trim().Length == 0) last--;
+        return last+1;
+    }
+
     // AxisStepSize
     private static float AxisStepSize(Vector3 axis, Vector3 size) {
         return Math.Abs(axis.X) * size.X +
@@ -58,15 +83,6 @@ public class StructureBuilder {
         return n;
     }
 
-    // Replace
-    private static string[] Replace(string p) {
-        string[] val = p.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
-        return val;
-    }
-
-    /**
-     * Process
-     */
     // Process Side
     private void ProcessSize(
         string? pattern,
@@ -106,9 +122,7 @@ public class StructureBuilder {
                 float f = 0.5f;
                 float rr = r - (rows-1) * f;
                 float cc = c - (cols-1) * f;
-                Vector3 worldPos = planeCenter +
-                                    rowAxis * (cc * sr) +
-                                    colAxis * (-rr * sc);
+                Vector3 worldPos = planeCenter + rowAxis * (cc * sr) + colAxis * (-rr * sc);
                 
                 uint cellId = nextId++;
                 mesh.Load(cellId, meshType);
@@ -136,13 +150,22 @@ public class StructureBuilder {
         uint next = start;
         var ids = new List<uint>();
 
-        float f = 0.5f;
-        /* Front */     ProcessSize(sides.Front, ref next, meshType, ids, O, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ * (size.Z * f), size);
-        /* Back */      ProcessSize(sides.Back, ref next, meshType, ids, O, -Vector3.UnitX, Vector3.UnitY, -Vector3.UnitZ * (size.Z * f), size);
-        /* Left */      ProcessSize(sides.Left, ref next, meshType, ids, O, Vector3.UnitZ, Vector3.UnitY, -Vector3.UnitX * (size.X * f), size);
-        /* Right */     ProcessSize(sides.Right, ref next, meshType, ids, O, -Vector3.UnitZ, Vector3.UnitY, Vector3.UnitX * (size.X * f), size);
-        /* Top */       ProcessSize(sides.Top, ref next, meshType, ids, O , Vector3.UnitX, Vector3.UnitZ, Vector3.UnitY * (size.Y * f), size);
-        /* Bottom */    ProcessSize(sides.Bottom, ref next, meshType, ids, O, Vector3.UnitX, -Vector3.UnitZ, -Vector3.UnitY * (size.Y * f), size);
+        float width = PatternCols(sides.Front ?? sides.Back) * size.X;
+        float height = PatternRows(sides.Front ?? sides.Back) * size.Y;
+        float depth = PatternRows(sides.Left ?? sides.Right) * size.Z;
+
+        float v = 2.0f;
+        float offz = (depth / v) - (size.Z / v);
+        float offx = (width / v) - (size.X / v);
+        float offy = (height / v) - (size.Y / v);
+
+        /* Front */     ProcessSize(sides.Front, ref next, meshType, ids, O, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ * offz, size);
+        /* Back */      ProcessSize(sides.Back, ref next, meshType, ids, O, -Vector3.UnitX, Vector3.UnitY, -Vector3.UnitZ * offz, size);
+        /* Left */      ProcessSize(sides.Left, ref next, meshType, ids, O, Vector3.UnitZ, Vector3.UnitY, -Vector3.UnitX * offx, size);
+        /* Right */     ProcessSize(sides.Right, ref next, meshType, ids, O, -Vector3.UnitZ, Vector3.UnitY, Vector3.UnitX * offx, size);
+        /* Top */       ProcessSize(sides.Top, ref next, meshType, ids, O , Vector3.UnitX, Vector3.UnitZ, Vector3.UnitY * offy, size);
+        /* Bottom */    ProcessSize(sides.Bottom, ref next, meshType, ids, O, Vector3.UnitX, -Vector3.UnitZ, -Vector3.UnitY * offy, size);
+        /* Middle */    ProcessSize(sides.Middle, ref next, meshType, ids, O, Vector3.UnitX, Vector3.UnitY, Vector3.Zero, size);
 
         if(next > nextId) nextId = next;
         return ids;
