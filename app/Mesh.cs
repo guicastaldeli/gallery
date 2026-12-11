@@ -30,7 +30,7 @@ public struct DataInstance {
     public uint hasTexture;
     public uint hasLit;
     public uint hasAO;
-    public uint _pad0;
+    public uint isTint;
     public uint _pad1;
     public uint _pad2;
     public Vector3 color;
@@ -570,6 +570,7 @@ public class Mesh {
                 hasTexture = handle != 0 ? utrue : ufalse,
                 hasLit = hasLitIds.TryGetValue(e.id, out var lit) ? lit : utrue,
                 hasAO = hasAOIds.TryGetValue(e.id, out var ao) ? ao : utrue,
+                isTint = tintData.ContainsKey(e.id) ? utrue : ufalse,
                 color = t.Color
             });
         }

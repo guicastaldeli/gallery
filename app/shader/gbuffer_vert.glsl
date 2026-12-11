@@ -33,7 +33,7 @@ struct DataInstance {
     uint hasTexture;
     uint hasLit;
     uint hasAO;
-    uint pad0;
+    uint isTint;
     vec3 color;
     uint hasEmissive;
     float emissiveIntensity;
@@ -63,6 +63,7 @@ layout(location = 3) out float fragHasAO;
 layout(location = 4) out vec2 fragUv;
 layout(location = 5) flat out uvec2 fragTexHandle;
 layout(location = 6) flat out uint fragHasTexture;
+layout(location = 7) flat out uint uint fragIsTint;
 
 void main() {
     uint idx = Instance + uint(gl_InstanceID);
@@ -78,6 +79,7 @@ void main() {
     fragUv = inUv;
     fragTexHandle = me.texHandle;
     fragHasTexture = me.hasTexture;
+    fragIsTint = me.isTint;
 
     gl_Position = ubo.proj * viewPos;
 }

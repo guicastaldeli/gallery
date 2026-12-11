@@ -8,6 +8,7 @@ layout(location = 3) in float fragHasAO;
 layout(location = 4) in vec2 fragUv;
 layout(location = 5) flat in uvec2 fragTexHandle;
 layout(location = 6) flat in uint fragHasTexture;
+layout(location = 7) flat out uint uint fragIsTint;
 
 layout(location = 0) out vec3 outPosition;
 layout(location = 1) out vec3 outNormal;

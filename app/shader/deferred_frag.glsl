@@ -35,6 +35,8 @@ layout(binding = 2) uniform sampler2D gAlbedo;
 layout(binding = 3) uniform sampler2DShadow shadowMap;
 layout(binding = 4) uniform sampler2D ssaoTex;
 
+uniform vec3 envTint;
+
 float calcShadow(vec3 worldPos, vec3 normal) {
     if(ubo.dirLightCount == 0) return 1.0;
 

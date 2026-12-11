@@ -533,6 +533,7 @@ public static class GBuffer {
 public static class DeferredPass {
     public static int Shader { get; private set; }
     private static int vao, vbo;
+    private static Vector3 currentTint = Vector3.One;
     private static readonly float[] quad = {
         -1f, -1f,  0f, 0f,
          1f, -1f,  1f, 0f,
@@ -566,6 +567,8 @@ public static class DeferredPass {
 
         GL.UseProgram(Shader);
 
+        GL.Uniform3(GL.GetUniformLocation(Shader, "envTint"), currentTint.X, currentTint.Y, currentTint.Z);
+
         GL.ActiveTexture(TextureUnit.Texture0);
         GL.BindTexture(TextureTarget.Texture2D, GBuffer.PositionTex);
         GL.Uniform1(GL.GetUniformLocation(Shader, "gPosition"), 0);
@@ -591,6 +594,9 @@ public static class DeferredPass {
         GL.BindVertexArray(0);
 
         GL.Enable(EnableCap.DepthTest);
+    }
+    /* Set Tint */ public static void SetTint(Vector3 tint) {
+        currentTint = tint;
     }
     /* Cleanup */ public static void c() {
         if(vao != 0) { GL.DeleteVertexArray(vao); vao = 0; }

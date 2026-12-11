@@ -179,7 +179,15 @@ public class Scene {
      */
     public void Update() {
         if(!loaded) return;
-        //mesh.SetRotation(id, 0.0f, 0.0001f, 0.0f);
+        
+        Vector3 activeTint = Vector3.One;
+        foreach(var t in mesh.GetTints()) {
+            uint id = t.Key;
+            activeTint = mesh.GetTintColor(id);
+            break;
+        }
+
+        DeferredPass.SetTint(activeTint);
     }
 
     /**
