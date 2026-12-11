@@ -279,7 +279,59 @@ public class Mesh {
     }
     /* */
 
-    private static string F_RESOURCE_PATH = "resource/";
+    /* Tint */
+    public struct TintInfo {
+        public string Side;
+        public Vector3 Color;
+    }
+
+    private readonly Dictionary<uint, TintInfo> tintData = new();
+    
+    // Get Tints
+    public IReadOnlyDictionary<uint, TintInfo> GetTints() {
+        IReadOnlyDictionary<uint, TintInfo> v = tintData;
+        return v;
+    }
+
+    // Set Tint
+    public void SetTint(uint id, string side, Vector3 color) {
+        tintData[id] = new TintInfo { Side = side, Color = color };
+    }
+
+    public void SetTint(uint id, string side) {
+        tintData[id] = new TintInfo { Side = side, Color = Vector3.One };
+    }
+
+    // Is Tint
+    public bool IsTint(uint id) {
+        bool v = tintData.ContainsKey(id);
+        return v;
+    }
+
+    // Set Tint Color
+    public void SetTintColor(uint id, Vector3 color) {
+        if(!tintData.TryGetValue(id, out var t)) {
+            tintData[id] = new TintInfo { Side = "", Color = color };
+        } else {
+            t.Color = color;
+            tintData[id] = t;
+        }
+    }
+
+    // Get Tint Color
+    public Vector3 GetTintColor(uint id) {
+        Vector3 v = tintData.TryGetValue(id, out var c) ? c.Color : new Vector3(1, 1, 1);
+        return v;
+    }
+
+    // Get Tint Side
+    public string GetTintSide(uint id) {
+        string v = tintData.TryGetValue(id, out var s) ? s.Side : "";
+        return v;
+    }
+    /* */
+
+    private readonly static string F_RESOURCE_PATH = "resource/";
     public static string ResourcePath(string path) => Path.Combine(F_RESOURCE_PATH, path);
 
     private readonly Dictionary<string, BufferData> bufferMeshes = new();
@@ -763,6 +815,7 @@ public class Mesh {
             hasLitIds.Remove(id);
             textureIds.Remove(id);
             hasAOIds.Remove(id);
+            tintData.Remove(id);
         }
         pendingInstances.RemoveAll(e => set.Contains(e.id));
     }

@@ -71,30 +71,30 @@ public class Scene {
             sides: new SideConfig {
                 Front =     """
                             #####
-                            #   #
-                            #   #
-                            #   #
+                            #@@@#
+                            #@@@#
+                            #@@@#
                             #####
                             """,
                 Back =      """
                             #####
-                            #   #
-                            #   #
-                            #   #
+                            #@@@#
+                            #@@@#
+                            #@@@#
                             #####
                             """,
                 Left =      """
                             ###
-                               
-                               
-                               
+                            @@@
+                            @@@
+                            @@@
                             ###
                             """,
                 Right =     """
                             ###
-                               
-                               
-                               
+                            @@@
+                            @@@
+                            @@@
                             ###
                             """,
                 Top =       """
@@ -117,7 +117,16 @@ public class Scene {
             }, 
             origin: new Vector3(-5.0f, 3.0f, -5.0f)
         );
-        foreach(var id in s) collisionManager.Set(id, CollisionType.STATIC_COLLIDER);
+        foreach(var id in s) {
+            collisionManager.Set(id, CollisionType.STATIC_COLLIDER);
+            if(mesh.IsTint(id)) {
+                string side = mesh.GetTintSide(id);
+                if(side == nameof(SideConfig.Front))    mesh.SetTintColor(id, new Vector3(1, 0, 0));
+                if(side == nameof(SideConfig.Back))     mesh.SetTintColor(id, new Vector3(0, 1, 0));
+                if(side == nameof(SideConfig.Left))     mesh.SetTintColor(id, new Vector3(0, 0, 1));
+                if(side == nameof(SideConfig.Right))    mesh.SetTintColor(id, new Vector3(1, 1, 0));
+            }
+        }
     }
 
     /**

@@ -1,5 +1,6 @@
 namespace App;
 
+using System.Linq.Expressions;
 using App.Util;
 using OpenTK.Mathematics;
 
@@ -84,8 +85,9 @@ public class StructureBuilder {
     }
 
     // Process Side
-    private void ProcessSize(
-        string? pattern,
+    private void ProcessSide(
+        Expression<Func<SideConfig, string?>> selector,
+        SideConfig sides, 
         ref uint nextId,
         string meshType,
         List<uint> outIds,
@@ -96,6 +98,9 @@ public class StructureBuilder {
         Vector3 meshSize
     ) {
         if(mesh == null) throw new Exception("mesh null");
+        
+        string side = Side.Name(selector);
+        string? pattern = selector.Compile()(sides);
         if(string.IsNullOrEmpty(pattern)) return;
 
         string[] lines = Replace(pattern);
@@ -117,16 +122,24 @@ public class StructureBuilder {
         for(int r = 0; r < rows; r++) {
             string row = lines[r];
             for(int c = 0; c < row.Length; c++) {
-                if(row[c] != cell1 && row[c] != cell2) continue;
+                char ch = row[c];
+                if(ch != cell1 && ch != cell2) continue;
 
                 float f = 0.5f;
                 float rr = r - (rows-1) * f;
                 float cc = c - (cols-1) * f;
                 Vector3 worldPos = planeCenter + rowAxis * (cc * sr) + colAxis * (-rr * sc);
                 
+                char cellChar = ch;
+                if(cellChar != cell1 && cellChar != cell2) continue;
+
                 uint cellId = nextId++;
                 mesh.Load(cellId, meshType);
                 mesh.SetPosition(cellId, worldPos.X, worldPos.Y, worldPos.Z);
+                
+                bool isTint = (ch == cell2);
+                if(isTint) mesh.SetTint(cellId, side);
+                
                 outIds.Add(cellId);
             }
         }
@@ -159,13 +172,13 @@ public class StructureBuilder {
         float offx = (width / v) - (size.X / v);
         float offy = (height / v) - (size.Y / v);
 
-        /* Front */     ProcessSize(sides.Front, ref next, meshType, ids, O, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ * offz, size);
-        /* Back */      ProcessSize(sides.Back, ref next, meshType, ids, O, -Vector3.UnitX, Vector3.UnitY, -Vector3.UnitZ * offz, size);
-        /* Left */      ProcessSize(sides.Left, ref next, meshType, ids, O, Vector3.UnitZ, Vector3.UnitY, -Vector3.UnitX * offx, size);
-        /* Right */     ProcessSize(sides.Right, ref next, meshType, ids, O, -Vector3.UnitZ, Vector3.UnitY, Vector3.UnitX * offx, size);
-        /* Top */       ProcessSize(sides.Top, ref next, meshType, ids, O , Vector3.UnitX, Vector3.UnitZ, Vector3.UnitY * offy, size);
-        /* Bottom */    ProcessSize(sides.Bottom, ref next, meshType, ids, O, Vector3.UnitX, -Vector3.UnitZ, -Vector3.UnitY * offy, size);
-        /* Middle */    ProcessSize(sides.Middle, ref next, meshType, ids, O, Vector3.UnitX, Vector3.UnitY, Vector3.Zero, size);
+        /* Front */     ProcessSide(s=>s.Front, sides, ref next, meshType, ids, O, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ * offz, size);
+        /* Back */      ProcessSide(s=>s.Back, sides, ref next, meshType, ids, O, -Vector3.UnitX, Vector3.UnitY, -Vector3.UnitZ * offz, size);
+        /* Left */      ProcessSide(s=>s.Left, sides, ref next, meshType, ids, O, Vector3.UnitZ, Vector3.UnitY, -Vector3.UnitX * offx, size);
+        /* Right */     ProcessSide(s=>s.Right, sides, ref next, meshType, ids, O, -Vector3.UnitZ, Vector3.UnitY, Vector3.UnitX * offx, size);
+        /* Top */       ProcessSide(s=>s.Top, sides, ref next, meshType, ids, O , Vector3.UnitX, Vector3.UnitZ, Vector3.UnitY * offy, size);
+        /* Bottom */    ProcessSide(s=>s.Bottom, sides, ref next, meshType, ids, O, Vector3.UnitX, -Vector3.UnitZ, -Vector3.UnitY * offy, size);
+        /* Middle */    ProcessSide(s=>s.Middle, sides, ref next, meshType, ids, O, Vector3.UnitX, Vector3.UnitY, Vector3.Zero, size);
 
         if(next > nextId) nextId = next;
         return ids;
