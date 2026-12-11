@@ -63,7 +63,7 @@ layout(location = 3) out float fragHasAO;
 layout(location = 4) out vec2 fragUv;
 layout(location = 5) flat out uvec2 fragTexHandle;
 layout(location = 6) flat out uint fragHasTexture;
-layout(location = 7) flat out uint uint fragIsTint;
+layout(location = 7) flat out uint fragIsTint;
 
 void main() {
     uint idx = Instance + uint(gl_InstanceID);

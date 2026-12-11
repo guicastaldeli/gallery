@@ -8,7 +8,7 @@ layout(location = 3) in float fragHasAO;
 layout(location = 4) in vec2 fragUv;
 layout(location = 5) flat in uvec2 fragTexHandle;
 layout(location = 6) flat in uint fragHasTexture;
-layout(location = 7) flat out uint uint fragIsTint;
+layout(location = 7) flat in uint fragIsTint;
 
 layout(location = 0) out vec3 outPosition;
 layout(location = 1) out vec3 outNormal;
@@ -22,5 +22,10 @@ void main() {
     }
     outPosition = fragPosView;
     outNormal = normalize(fragNormalView);
-    outAlbedo = vec4(color, fragHasAO);
+
+    if(fragIsTint == 1u) {
+        outAlbedo = vec4(color, 0.0);
+    } else {
+        outAlbedo = vec4(color, fragHasAO);
+    }
 }
